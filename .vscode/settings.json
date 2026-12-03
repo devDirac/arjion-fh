@@ -1,0 +1,7 @@
+{
+  // Carpeta raíz del workspace: oculta backend/ y frontend/ aquí porque ya aparecen como carpetas propias
+  "files.exclude": {
+    "backend": true,
+    "frontend": true
+  }
+}

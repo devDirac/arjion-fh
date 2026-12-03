@@ -1,0 +1,2434 @@
+{
+  "info": {
+    "name": "Arjion · Factor Humano API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Ids de ejemplo = datos demo (php artisan migrate:fresh --seed). Usuarios demo por legacy_id_usuario: 1 Laura (Directora General), 2 Mario (Director de Sistemas), 3 Sofía (Directora de Finanzas), 4 Carlos (Gerente), 5 Diana (Desarrolladora), 6 Fernanda (Administradora FH). Pega en la variable token la salida de: php artisan fh:token 6"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8000/api/fh"
+    },
+    {
+      "key": "token",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Sesión",
+      "item": [
+        {
+          "name": "POST cerrarSesion",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/cerrarSesion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cerrarSesion"
+              ],
+              "query": []
+            },
+            "description": "Solo requiere sesión"
+          }
+        },
+        {
+          "name": "GET getSesion",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/getSesion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "getSesion"
+              ],
+              "query": []
+            },
+            "description": "Solo requiere sesión"
+          }
+        },
+        {
+          "name": "POST iniciarSesion",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/iniciarSesion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "iniciarSesion"
+              ],
+              "query": []
+            },
+            "description": "Pública. Genera el id cifrado con: php artisan fh:token <legacy_id_usuario>",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"<id cifrado: php artisan fh:token 6>\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "if (r.token) { pm.collectionVariables.set('token', r.token); }"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Catálogos",
+      "item": [
+        {
+          "name": "PUT activarCatalogo/areas",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/activarCatalogo/areas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "activarCatalogo",
+                "areas"
+              ],
+              "query": []
+            },
+            "description": "Permiso: catalogos.editar",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST createCatalogo/areas",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/createCatalogo/areas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "createCatalogo",
+                "areas"
+              ],
+              "query": []
+            },
+            "description": "Permiso: catalogos.editar",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_empresa_direccion\": 2,\n  \"clave\": \"QA\",\n  \"nombre\": \"Calidad\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PUT desactivarCatalogo/areas",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/desactivarCatalogo/areas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "desactivarCatalogo",
+                "areas"
+              ],
+              "query": []
+            },
+            "description": "Permiso: catalogos.editar",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PUT editarCatalogo/areas",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/editarCatalogo/areas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "editarCatalogo",
+                "areas"
+              ],
+              "query": []
+            },
+            "description": "Permiso: catalogos.editar",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 2,\n  \"id_empresa_direccion\": 2,\n  \"clave\": \"DES\",\n  \"nombre\": \"Desarrollo de Software\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET getCatalogo/areas",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/getCatalogo/areas?search=&estatus=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "getCatalogo",
+                "areas"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": ""
+                },
+                {
+                  "key": "estatus",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": "Solo requiere sesión"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Colaboradores",
+      "item": [
+        {
+          "name": "PUT activarColaborador",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/activarColaborador",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "activarColaborador"
+              ],
+              "query": []
+            },
+            "description": "Permiso: colaboradores.editar",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 7\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PUT bajaColaborador",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/bajaColaborador",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "bajaColaborador"
+              ],
+              "query": []
+            },
+            "description": "Permiso: colaboradores.baja",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 4,\n  \"fecha_baja\": \"2026-12-15\",\n  \"id_motivo_baja\": 1,\n  \"comentario_baja\": \"Renuncia\",\n  \"recontratable\": true,\n  \"id_jefe_reemplazo\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET buscarCodigoPostal",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/buscarCodigoPostal?cp=03303",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "buscarCodigoPostal"
+              ],
+              "query": [
+                {
+                  "key": "cp",
+                  "value": "03303"
+                }
+              ]
+            },
+            "description": "Solo requiere sesión"
+          }
+        },
+        {
+          "name": "POST createColaborador",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/createColaborador",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "createColaborador"
+              ],
+              "query": []
+            },
+            "description": "Permiso: colaboradores.crear",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"activar\": false,\n  \"nombre\": \"Nuevo\",\n  \"apellido_paterno\": \"Ingreso\",\n  \"apellido_materno\": \"Prueba\",\n  \"correo\": \"nuevo@demo.test\",\n  \"genero\": \"M\",\n  \"id_area\": 2,\n  \"id_puesto\": 4,\n  \"id_jefe_inmediato\": 4,\n  \"id_proyecto_principal\": 2,\n  \"fecha_ingreso\": \"2026-12-01\",\n  \"domicilio\": {\n    \"codigo_postal\": \"03303\",\n    \"calle\": \"Calle Demo\",\n    \"numero_ext\": \"10\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PUT editarColaborador",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/editarColaborador",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "editarColaborador"
+              ],
+              "query": []
+            },
+            "description": "Permiso: colaboradores.editar",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 5,\n  \"celular\": \"5512345678\",\n  \"id_jefe_inmediato\": 4\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET getAvanceExpediente",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/getAvanceExpediente?id=5",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "getAvanceExpediente"
+              ],
+              "query": [
+                {
+                  "key": "id",
+                  "value": "5"
+                }
+              ]
+            },
+            "description": "Permiso: colaboradores.ver"
+          }
+        },
+        {
+          "name": "GET getBitacoraColaborador",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/getBitacoraColaborador?id=5",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "getBitacoraColaborador"
+              ],
+              "query": [
+                {
+                  "key": "id",
+                  "value": "5"
+                }
+              ]
+            },
+            "description": "Permiso: bitacora.ver"
+          }
+        },
+        {
+          "name": "GET getCadenaMando",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/getCadenaMando?id=5",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "getCadenaMando"
+              ],
+              "query": [
+                {
+                  "key": "id",
+                  "value": "5"
+                }
+              ]
+            },
+            "description": "Permiso: colaboradores.ver"
+          }
+        },
+        {
+          "name": "GET getColaboradorPorId",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/getColaboradorPorId?id=5",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "getColaboradorPorId"
+              ],
+              "query": [
+                {
+                  "key": "id",
+                  "value": "5"
+                }
+              ]
+            },
+            "description": "Permiso: colaboradores.ver"
+          }
+        },
+        {
+          "name": "GET getColaboradores",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/getColaboradores?search=&estatus=ACTIVO&id_area=&per_page=50",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "getColaboradores"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": ""
+                },
+                {
+                  "key": "estatus",
+                  "value": "ACTIVO"
+                },
+                {
+                  "key": "id_area",
+                  "value": ""
+                },
+                {
+                  "key": "per_page",
+                  "value": "50"
+                }
+              ]
+            },
+            "description": "Permiso: colaboradores.ver"
+          }
+        },
+        {
+          "name": "GET getOrganigrama",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/getOrganigrama?id_raiz=",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "getOrganigrama"
+              ],
+              "query": [
+                {
+                  "key": "id_raiz",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "Permiso: organigrama.ver"
+          }
+        },
+        {
+          "name": "GET getSubordinados",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/getSubordinados?id=2&recursivo=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "getSubordinados"
+              ],
+              "query": [
+                {
+                  "key": "id",
+                  "value": "2"
+                },
+                {
+                  "key": "recursivo",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": "Permiso: colaboradores.ver"
+          }
+        },
+        {
+          "name": "GET buscarColaboradores",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/buscarColaboradores?search=Sof&limit=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "buscarColaboradores"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "Sof"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "Directorio para selectores (jefe, director, suplente). Solo requiere sesión; no devuelve datos sensibles."
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Documentos",
+      "item": [
+        {
+          "name": "GET descargarDocumento",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/descargarDocumento?id=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "descargarDocumento"
+              ],
+              "query": [
+                {
+                  "key": "id",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": "Permiso: expediente.ver"
+          }
+        },
+        {
+          "name": "GET getDocumentosColaborador",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/getDocumentosColaborador?id_colaborador=5",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "getDocumentosColaborador"
+              ],
+              "query": [
+                {
+                  "key": "id_colaborador",
+                  "value": "5"
+                }
+              ]
+            },
+            "description": "Permiso: expediente.ver"
+          }
+        },
+        {
+          "name": "GET getDocumentosPorVencer",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/getDocumentosPorVencer?dias=30",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "getDocumentosPorVencer"
+              ],
+              "query": [
+                {
+                  "key": "dias",
+                  "value": "30"
+                }
+              ]
+            },
+            "description": "Permiso: expediente.ver"
+          }
+        },
+        {
+          "name": "PUT marcarDocumento",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/marcarDocumento",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "marcarDocumento"
+              ],
+              "query": []
+            },
+            "description": "Permiso: expediente.editar",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_colaborador\": 5,\n  \"id_tipo_documento\": 10,\n  \"estatus\": \"NO_CUENTA\",\n  \"comentario\": \"Pendiente de firma\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST subirDocumento",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/subirDocumento",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "subirDocumento"
+              ],
+              "query": []
+            },
+            "description": "Permiso: expediente.editar",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "id_colaborador",
+                  "value": "5",
+                  "type": "text"
+                },
+                {
+                  "key": "id_tipo_documento",
+                  "value": "9",
+                  "type": "text"
+                },
+                {
+                  "key": "archivo",
+                  "type": "file",
+                  "src": ""
+                },
+                {
+                  "key": "fecha_vencimiento",
+                  "value": "",
+                  "type": "text"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "PUT validarDocumento",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/validarDocumento",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "validarDocumento"
+              ],
+              "query": []
+            },
+            "description": "Permiso: documentos.validar",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 1,\n  \"validacion\": \"VALIDADO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Expediente",
+      "item": [
+        {
+          "name": "POST createExpedienteSeccion/cursos",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/createExpedienteSeccion/cursos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "createExpedienteSeccion",
+                "cursos"
+              ],
+              "query": []
+            },
+            "description": "Permiso: expediente.editar",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_colaborador\": 5,\n  \"nombre\": \"Laravel avanzado\",\n  \"institucion\": \"Platzi\",\n  \"fecha_inicio\": \"2026-01-10\",\n  \"fecha_fin\": \"2026-02-10\",\n  \"total_horas\": 20,\n  \"estatus\": \"CONCLUIDO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST editarExpedienteSeccion/cursos",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/editarExpedienteSeccion/cursos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "editarExpedienteSeccion",
+                "cursos"
+              ],
+              "query": []
+            },
+            "description": "Permiso: expediente.editar",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 1,\n  \"total_horas\": 24\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "DELETE eliminarExpedienteSeccion/cursos",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/eliminarExpedienteSeccion/cursos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "eliminarExpedienteSeccion",
+                "cursos"
+              ],
+              "query": []
+            },
+            "description": "Permiso: expediente.editar",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET getExpedienteSeccion/cursos",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/getExpedienteSeccion/cursos?id_colaborador=5",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "getExpedienteSeccion",
+                "cursos"
+              ],
+              "query": [
+                {
+                  "key": "id_colaborador",
+                  "value": "5"
+                }
+              ]
+            },
+            "description": "Permiso: expediente.ver"
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Horarios",
+      "item": [
+        {
+          "name": "PUT asignarHorarioColaborador",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/asignarHorarioColaborador",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "asignarHorarioColaborador"
+              ],
+              "query": []
+            },
+            "description": "Permiso: expediente.editar",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_colaborador\": 5,\n  \"id_horario\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST createHorario",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/createHorario",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "createHorario"
+              ],
+              "query": []
+            },
+            "description": "Permiso: catalogos.editar",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Oficina L-V 9 a 18\",\n  \"id_empresa\": 1,\n  \"es_default\": true,\n  \"dias\": [\n    {\n      \"dia_semana\": 1,\n      \"laborable\": true,\n      \"hora_entrada\": \"09:00\",\n      \"hora_salida\": \"18:00\",\n      \"minutos_comida\": 60\n    },\n    {\n      \"dia_semana\": 2,\n      \"laborable\": true,\n      \"hora_entrada\": \"09:00\",\n      \"hora_salida\": \"18:00\",\n      \"minutos_comida\": 60\n    },\n    {\n      \"dia_semana\": 3,\n      \"laborable\": true,\n      \"hora_entrada\": \"09:00\",\n      \"hora_salida\": \"18:00\",\n      \"minutos_comida\": 60\n    },\n    {\n      \"dia_semana\": 4,\n      \"laborable\": true,\n      \"hora_entrada\": \"09:00\",\n      \"hora_salida\": \"18:00\",\n      \"minutos_comida\": 60\n    },\n    {\n      \"dia_semana\": 5,\n      \"laborable\": true,\n      \"hora_entrada\": \"09:00\",\n      \"hora_salida\": \"18:00\",\n      \"minutos_comida\": 60\n    },\n    {\n      \"dia_semana\": 6,\n      \"laborable\": false,\n      \"hora_entrada\": null,\n      \"hora_salida\": null,\n      \"minutos_comida\": 0\n    },\n    {\n      \"dia_semana\": 7,\n      \"laborable\": false,\n      \"hora_entrada\": null,\n      \"hora_salida\": null,\n      \"minutos_comida\": 0\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PUT editarHorario",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/editarHorario",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "editarHorario"
+              ],
+              "query": []
+            },
+            "description": "Permiso: catalogos.editar|expediente.editar",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 1,\n  \"nombre\": \"Oficina L-V 9 a 18\",\n  \"dias\": [\n    {\n      \"dia_semana\": 1,\n      \"laborable\": true,\n      \"hora_entrada\": \"09:00\",\n      \"hora_salida\": \"18:30\"\n    },\n    {\n      \"dia_semana\": 2,\n      \"laborable\": true,\n      \"hora_entrada\": \"09:00\",\n      \"hora_salida\": \"18:30\"\n    },\n    {\n      \"dia_semana\": 3,\n      \"laborable\": true,\n      \"hora_entrada\": \"09:00\",\n      \"hora_salida\": \"18:30\"\n    },\n    {\n      \"dia_semana\": 4,\n      \"laborable\": true,\n      \"hora_entrada\": \"09:00\",\n      \"hora_salida\": \"18:30\"\n    },\n    {\n      \"dia_semana\": 5,\n      \"laborable\": true,\n      \"hora_entrada\": \"09:00\",\n      \"hora_salida\": \"18:30\"\n    },\n    {\n      \"dia_semana\": 6,\n      \"laborable\": false,\n      \"hora_entrada\": null,\n      \"hora_salida\": null\n    },\n    {\n      \"dia_semana\": 7,\n      \"laborable\": false,\n      \"hora_entrada\": null,\n      \"hora_salida\": null\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET getHorarios",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/getHorarios",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "getHorarios"
+              ],
+              "query": []
+            },
+            "description": "Solo requiere sesión"
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Incidencias",
+      "item": [
+        {
+          "name": "PUT cancelarIncidencia",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/cancelarIncidencia",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cancelarIncidencia"
+              ],
+              "query": []
+            },
+            "description": "Permiso: incidencias.registrar",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 1,\n  \"motivo_cancelacion\": \"Cambio de fechas\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET getIncidencias",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/getIncidencias?id_colaborador=5&desde=&hasta=",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "getIncidencias"
+              ],
+              "query": [
+                {
+                  "key": "id_colaborador",
+                  "value": "5"
+                },
+                {
+                  "key": "desde",
+                  "value": ""
+                },
+                {
+                  "key": "hasta",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "Permiso: incidencias.ver"
+          }
+        },
+        {
+          "name": "POST registrarIncidencia",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/registrarIncidencia",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "registrarIncidencia"
+              ],
+              "query": []
+            },
+            "description": "Permiso: incidencias.registrar",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_colaborador\": 5,\n  \"id_tipo_incidencia\": 2,\n  \"fecha_inicio\": \"2026-12-21\",\n  \"fecha_fin\": \"2026-12-31\",\n  \"comentario\": \"Vacaciones de fin de año\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "8. Asignaciones y transferencias",
+      "item": [
+        {
+          "name": "POST asignarProyectoAdicional",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/asignarProyectoAdicional",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "asignarProyectoAdicional"
+              ],
+              "query": []
+            },
+            "description": "Permiso: asignaciones.editar",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_colaborador\": 5,\n  \"id_proyecto\": 2,\n  \"porcentaje\": 30\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PUT cancelarTransferencia",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/cancelarTransferencia",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cancelarTransferencia"
+              ],
+              "query": []
+            },
+            "description": "Solo requiere sesión",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 1,\n  \"motivo\": \"Ya no se requiere\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PUT finalizarAsignacion",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/finalizarAsignacion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "finalizarAsignacion"
+              ],
+              "query": []
+            },
+            "description": "Permiso: asignaciones.editar",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET getAsignaciones",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/getAsignaciones?id_colaborador=5&historico=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "getAsignaciones"
+              ],
+              "query": [
+                {
+                  "key": "id_colaborador",
+                  "value": "5"
+                },
+                {
+                  "key": "historico",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": "Permiso: asignaciones.ver"
+          }
+        },
+        {
+          "name": "GET getMisAutorizacionesPendientes",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/getMisAutorizacionesPendientes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "getMisAutorizacionesPendientes"
+              ],
+              "query": []
+            },
+            "description": "Solo requiere sesión"
+          }
+        },
+        {
+          "name": "GET getTransferenciaPorId",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/getTransferenciaPorId?id=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "getTransferenciaPorId"
+              ],
+              "query": [
+                {
+                  "key": "id",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": "Solo requiere sesión"
+          }
+        },
+        {
+          "name": "GET getTransferencias",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/getTransferencias?estatus=",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "getTransferencias"
+              ],
+              "query": [
+                {
+                  "key": "estatus",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "Solo requiere sesión"
+          }
+        },
+        {
+          "name": "PUT responderAutorizacion",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/responderAutorizacion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "responderAutorizacion"
+              ],
+              "query": []
+            },
+            "description": "Solo requiere sesión",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_autorizacion\": 1,\n  \"autoriza\": true,\n  \"comentario\": \"De acuerdo\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST solicitarTransferencia",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/solicitarTransferencia",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "solicitarTransferencia"
+              ],
+              "query": []
+            },
+            "description": "Permiso: transferencias.solicitar",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_colaborador\": 5,\n  \"id_area_destino\": 5,\n  \"id_jefe_destino\": 3,\n  \"fecha_efectiva\": \"2026-12-01\",\n  \"motivo\": \"Apoyo a Contabilidad\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "9. Seguridad",
+      "item": [
+        {
+          "name": "PUT asignarRolesColaborador",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/asignarRolesColaborador",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "asignarRolesColaborador"
+              ],
+              "query": []
+            },
+            "description": "Permiso: seguridad.administrar",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_colaborador\": 4,\n  \"roles\": [\n    3\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PUT cancelarDelegacion",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/cancelarDelegacion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cancelarDelegacion"
+              ],
+              "query": []
+            },
+            "description": "Solo requiere sesión",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST createDelegacion",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/createDelegacion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "createDelegacion"
+              ],
+              "query": []
+            },
+            "description": "Solo requiere sesión",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_suplente\": 6,\n  \"fecha_inicio\": \"2026-12-01\",\n  \"fecha_fin\": \"2026-12-15\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST createRol",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/createRol",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "createRol"
+              ],
+              "query": []
+            },
+            "description": "Permiso: seguridad.administrar",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clave\": \"RECLUTADOR\",\n  \"nombre\": \"Reclutador\",\n  \"permisos\": [\n    {\n      \"id_permiso\": 1,\n      \"alcance\": \"TODO\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PUT editarRol",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/editarRol",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "editarRol"
+              ],
+              "query": []
+            },
+            "description": "Permiso: seguridad.administrar",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 6,\n  \"clave\": \"RECLUTADOR\",\n  \"nombre\": \"Reclutador\",\n  \"permisos\": [\n    {\n      \"id_permiso\": 1,\n      \"alcance\": \"TODO\"\n    },\n    {\n      \"id_permiso\": 9,\n      \"alcance\": \"TODO\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET getDelegaciones",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/getDelegaciones",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "getDelegaciones"
+              ],
+              "query": []
+            },
+            "description": "Solo requiere sesión"
+          }
+        },
+        {
+          "name": "GET getFlujosAutorizacion",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/getFlujosAutorizacion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "getFlujosAutorizacion"
+              ],
+              "query": []
+            },
+            "description": "Permiso: seguridad.administrar"
+          }
+        },
+        {
+          "name": "GET getPermisos",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/getPermisos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "getPermisos"
+              ],
+              "query": []
+            },
+            "description": "Permiso: seguridad.administrar"
+          }
+        },
+        {
+          "name": "GET getRoles",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/getRoles",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "getRoles"
+              ],
+              "query": []
+            },
+            "description": "Permiso: seguridad.administrar"
+          }
+        },
+        {
+          "name": "PUT guardarFlujoAutorizacion",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/guardarFlujoAutorizacion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "guardarFlujoAutorizacion"
+              ],
+              "query": []
+            },
+            "description": "Permiso: seguridad.administrar",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipo_tramite\": \"TRANSFERENCIA\",\n  \"pasos\": [\n    {\n      \"tipo_autorizador\": \"DIRECTOR_DESTINO\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Revisión 25/11/2026 · incidencias, requisición, Excel, foto, correos",
+      "item": [
+        {
+          "name": "POST altaDesdeCandidato",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/altaDesdeCandidato",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "altaDesdeCandidato"
+              ],
+              "query": []
+            },
+            "description": "Solo requiere sesión (la API valida el alcance)"
+          }
+        },
+        {
+          "name": "PUT cambiarEstatusCandidato",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/cambiarEstatusCandidato",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cambiarEstatusCandidato"
+              ],
+              "query": []
+            },
+            "description": "Solo requiere sesión (la API valida el alcance)"
+          }
+        },
+        {
+          "name": "PUT cancelarRequisicion",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/cancelarRequisicion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cancelarRequisicion"
+              ],
+              "query": []
+            },
+            "description": "Solo requiere sesión (la API valida el alcance)"
+          }
+        },
+        {
+          "name": "POST createCandidato",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/createCandidato",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "createCandidato"
+              ],
+              "query": []
+            },
+            "description": "Solo requiere sesión (la API valida el alcance)"
+          }
+        },
+        {
+          "name": "POST createRequisicion",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/createRequisicion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "createRequisicion"
+              ],
+              "query": []
+            },
+            "description": "Solo requiere sesión (la API valida el alcance)"
+          }
+        },
+        {
+          "name": "GET descargarArchivoExpediente/cursos",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/descargarArchivoExpediente/cursos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "descargarArchivoExpediente",
+                "cursos"
+              ],
+              "query": []
+            },
+            "description": "Solo requiere sesión (la API valida el alcance)"
+          }
+        },
+        {
+          "name": "GET descargarArchivoIncidencia",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/descargarArchivoIncidencia",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "descargarArchivoIncidencia"
+              ],
+              "query": []
+            },
+            "description": "Solo requiere sesión (la API valida el alcance)"
+          }
+        },
+        {
+          "name": "GET descargarCvCandidato",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/descargarCvCandidato",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "descargarCvCandidato"
+              ],
+              "query": []
+            },
+            "description": "Solo requiere sesión (la API valida el alcance)"
+          }
+        },
+        {
+          "name": "DELETE eliminarFotoColaborador",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/eliminarFotoColaborador",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "eliminarFotoColaborador"
+              ],
+              "query": []
+            },
+            "description": "Solo requiere sesión (la API valida el alcance)"
+          }
+        },
+        {
+          "name": "POST enviarCorreoMasivo",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/enviarCorreoMasivo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "enviarCorreoMasivo"
+              ],
+              "query": []
+            },
+            "description": "Solo requiere sesión (la API valida el alcance)"
+          }
+        },
+        {
+          "name": "GET exportarColaboradores",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/exportarColaboradores",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "exportarColaboradores"
+              ],
+              "query": []
+            },
+            "description": "Solo requiere sesión (la API valida el alcance)"
+          }
+        },
+        {
+          "name": "GET getCorreoMasivoPorId",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/getCorreoMasivoPorId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "getCorreoMasivoPorId"
+              ],
+              "query": []
+            },
+            "description": "Solo requiere sesión (la API valida el alcance)"
+          }
+        },
+        {
+          "name": "GET getCorreosMasivos",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/getCorreosMasivos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "getCorreosMasivos"
+              ],
+              "query": []
+            },
+            "description": "Solo requiere sesión (la API valida el alcance)"
+          }
+        },
+        {
+          "name": "GET getDestinatariosCorreo",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/getDestinatariosCorreo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "getDestinatariosCorreo"
+              ],
+              "query": []
+            },
+            "description": "Solo requiere sesión (la API valida el alcance)"
+          }
+        },
+        {
+          "name": "GET getFotoColaborador",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/getFotoColaborador",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "getFotoColaborador"
+              ],
+              "query": []
+            },
+            "description": "Solo requiere sesión (la API valida el alcance)"
+          }
+        },
+        {
+          "name": "GET getPlantillaImportacion",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/getPlantillaImportacion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "getPlantillaImportacion"
+              ],
+              "query": []
+            },
+            "description": "Solo requiere sesión (la API valida el alcance)"
+          }
+        },
+        {
+          "name": "GET getRequisicionPorId",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/getRequisicionPorId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "getRequisicionPorId"
+              ],
+              "query": []
+            },
+            "description": "Solo requiere sesión (la API valida el alcance)"
+          }
+        },
+        {
+          "name": "GET getRequisiciones",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/getRequisiciones",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "getRequisiciones"
+              ],
+              "query": []
+            },
+            "description": "Solo requiere sesión (la API valida el alcance)"
+          }
+        },
+        {
+          "name": "GET getTiposIncidenciaPermitidos",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/getTiposIncidenciaPermitidos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "getTiposIncidenciaPermitidos"
+              ],
+              "query": []
+            },
+            "description": "Solo requiere sesión (la API valida el alcance)"
+          }
+        },
+        {
+          "name": "PUT guardarNotificacionAlta",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/guardarNotificacionAlta",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "guardarNotificacionAlta"
+              ],
+              "query": []
+            },
+            "description": "Solo requiere sesión (la API valida el alcance)"
+          }
+        },
+        {
+          "name": "POST importarColaboradores",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/importarColaboradores",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "importarColaboradores"
+              ],
+              "query": []
+            },
+            "description": "Solo requiere sesión (la API valida el alcance)"
+          }
+        },
+        {
+          "name": "GET pdfNotificacionAlta",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pdfNotificacionAlta",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pdfNotificacionAlta"
+              ],
+              "query": []
+            },
+            "description": "Solo requiere sesión (la API valida el alcance)"
+          }
+        },
+        {
+          "name": "GET pdfRequisicion",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pdfRequisicion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pdfRequisicion"
+              ],
+              "query": []
+            },
+            "description": "Solo requiere sesión (la API valida el alcance)"
+          }
+        },
+        {
+          "name": "GET pdfSolicitudEmpleo",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pdfSolicitudEmpleo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pdfSolicitudEmpleo"
+              ],
+              "query": []
+            },
+            "description": "Solo requiere sesión (la API valida el alcance)"
+          }
+        },
+        {
+          "name": "PUT reintentarCorreoMasivo",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reintentarCorreoMasivo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reintentarCorreoMasivo"
+              ],
+              "query": []
+            },
+            "description": "Solo requiere sesión (la API valida el alcance)"
+          }
+        },
+        {
+          "name": "POST subirFotoColaborador",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/subirFotoColaborador",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "subirFotoColaborador"
+              ],
+              "query": []
+            },
+            "description": "Solo requiere sesión (la API valida el alcance)"
+          }
+        }
+      ]
+    }
+  ]
+}

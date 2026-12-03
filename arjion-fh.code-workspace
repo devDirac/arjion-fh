@@ -1,0 +1,224 @@
+{
+  // Arjion V12.26 · Módulo de Factor Humano
+  // Abrir con: Archivo > Abrir área de trabajo desde archivo... (o doble clic a este archivo)
+  "folders": [
+    { "name": "Arjion FH", "path": "." },
+    { "name": "API · Laravel", "path": "backend" },
+    { "name": "Front · React", "path": "frontend" }
+  ],
+
+  "settings": {
+    "files.eol": "\n",
+    "files.insertFinalNewline": true,
+    "files.trimTrailingWhitespace": true,
+    "editor.rulers": [100],
+    "search.exclude": {
+      "**/node_modules": true,
+      "**/vendor": true,
+      "**/build": true,
+      "**/storage/framework": true,
+      "**/storage/logs": true,
+      "**/frontend/src/assets/images": true
+    },
+    "files.watcherExclude": {
+      "**/node_modules/**": true,
+      "**/vendor/**": true,
+      "**/build/**": true
+    },
+    "terminal.integrated.cwd": "${workspaceFolder:Arjion FH}"
+  },
+
+  "extensions": {
+    "recommendations": [
+      "laravel.vscode-laravel",
+      "bmewburn.vscode-intelephense-client",
+      "open-southeners.laravel-pint",
+      "xdebug.php-debug",
+      "esbenp.prettier-vscode",
+      "dbaeumer.vscode-eslint",
+      "mikestead.dotenv",
+      "editorconfig.editorconfig"
+    ]
+  },
+
+  "tasks": {
+    "version": "2.0.0",
+    // En Windows las tareas corren en cmd (evita el bloqueo de npm.ps1 en PowerShell)
+    "windows": { "options": { "shell": { "executable": "cmd.exe", "args": ["/d", "/c"] } } },
+    "tasks": [
+      /* ---------------- Preparación (una sola vez) ---------------- */
+      {
+        "label": "1. Preparar todo (instalar dependencias)",
+        "dependsOrder": "sequence",
+        "dependsOn": ["API: instalar", "Front: instalar"],
+        "problemMatcher": []
+      },
+      {
+        "label": "API: instalar",
+        "dependsOrder": "sequence",
+        "dependsOn": ["API: composer install", "API: crear .env y llave"],
+        "problemMatcher": []
+      },
+      {
+        "label": "API: composer install",
+        "type": "shell",
+        "command": "composer install",
+        "options": { "cwd": "${workspaceFolder:API · Laravel}" },
+        "problemMatcher": []
+      },
+      {
+        "label": "API: crear .env y llave",
+        "type": "shell",
+        "command": "composer run fh:setup",
+        "options": { "cwd": "${workspaceFolder:API · Laravel}" },
+        "problemMatcher": []
+      },
+      {
+        "label": "Front: instalar",
+        "dependsOrder": "sequence",
+        "dependsOn": ["Front: npm install", "Front: crear .env"],
+        "problemMatcher": []
+      },
+      {
+        "label": "Front: npm install",
+        "type": "shell",
+        "command": "npm install",
+        "options": { "cwd": "${workspaceFolder:Front · React}" },
+        "problemMatcher": []
+      },
+      {
+        "label": "Front: crear .env",
+        "type": "shell",
+        "command": "npm run setup",
+        "options": { "cwd": "${workspaceFolder:Front · React}" },
+        "problemMatcher": []
+      },
+      {
+        "label": "2. API: crear tablas y datos demo (borra la base)",
+        "type": "shell",
+        "command": "php artisan migrate:fresh --seed",
+        "options": { "cwd": "${workspaceFolder:API · Laravel}" },
+        "problemMatcher": []
+      },
+
+      /* ---------------- Día a día ---------------- */
+      {
+        "label": "3. Levantar todo (API + Front)",
+        "dependsOn": ["API: servidor", "Front: servidor"],
+        "problemMatcher": [],
+        "group": { "kind": "build", "isDefault": true }
+      },
+      {
+        "label": "API: servidor",
+        "type": "shell",
+        "command": "php artisan serve --host=127.0.0.1 --port=8000",
+        "options": { "cwd": "${workspaceFolder:API · Laravel}" },
+        "isBackground": true,
+        "presentation": { "group": "servidores", "panel": "dedicated" },
+        "problemMatcher": {
+          "owner": "laravel",
+          "pattern": { "regexp": "^__nunca__$" },
+          "background": { "activeBegins": true, "beginsPattern": "Starting|INFO", "endsPattern": "Server running|Press Ctrl\\+C" }
+        }
+      },
+      {
+        "label": "Front: servidor",
+        "type": "shell",
+        "command": "npm start",
+        // CI=true: que react-scripts no se cierre cuando VS Code le cierra la entrada estándar
+        "options": { "cwd": "${workspaceFolder:Front · React}", "env": { "BROWSER": "none", "CI": "true" } },
+        "isBackground": true,
+        "presentation": { "group": "servidores", "panel": "dedicated" },
+        "problemMatcher": {
+          "owner": "react",
+          "pattern": { "regexp": "^__nunca__$" },
+          "background": { "beginsPattern": "Starting the development server|Compiling", "endsPattern": "Compiled|Failed to compile|webpack compiled" }
+        }
+      },
+      {
+        "label": "4. Token de usuario demo",
+        "type": "shell",
+        "command": "php artisan fh:token ${input:usuarioDemo}",
+        "options": { "cwd": "${workspaceFolder:API · Laravel}" },
+        "presentation": { "reveal": "always", "panel": "shared", "focus": true },
+        "problemMatcher": []
+      },
+      {
+        "label": "API: aplicar transferencias vencidas",
+        "type": "shell",
+        "command": "php artisan fh:aplicar-transferencias",
+        "options": { "cwd": "${workspaceFolder:API · Laravel}" },
+        "problemMatcher": []
+      },
+
+      /* ---------------- Calidad ---------------- */
+      {
+        "label": "API: pruebas",
+        "type": "shell",
+        "command": "php artisan test",
+        "options": { "cwd": "${workspaceFolder:API · Laravel}" },
+        "group": { "kind": "test", "isDefault": true },
+        "problemMatcher": []
+      },
+      {
+        "label": "Front: revisar tipos (TypeScript)",
+        "type": "shell",
+        "command": "npx tsc --noEmit -p .",
+        "options": { "cwd": "${workspaceFolder:Front · React}" },
+        "group": "test",
+        "problemMatcher": "$tsc"
+      },
+      {
+        "label": "Front: formatear (Prettier)",
+        "type": "shell",
+        "command": "npx prettier --write \"src/**/*.{ts,tsx}\"",
+        "options": { "cwd": "${workspaceFolder:Front · React}" },
+        "problemMatcher": []
+      },
+      {
+        "label": "Front: build de producción",
+        "type": "shell",
+        "command": "npm run build",
+        "options": { "cwd": "${workspaceFolder:Front · React}" },
+        "group": "build",
+        "problemMatcher": []
+      }
+    ],
+    "inputs": [
+      {
+        "id": "usuarioDemo",
+        "type": "pickString",
+        "description": "Usuario demo (legacy_id_usuario)",
+        "default": "6",
+        "options": [
+          { "label": "6 · Fernanda · Factor Humano (ve todo)", "value": "6" },
+          { "label": "2 · Mario · Director de Sistemas (solicita transferencias)", "value": "2" },
+          { "label": "3 · Sofía · Directora de Finanzas (autoriza)", "value": "3" },
+          { "label": "1 · Laura · Directora General", "value": "1" },
+          { "label": "4 · Carlos · Gerente (su equipo)", "value": "4" },
+          { "label": "5 · Diana · Desarrolladora (solo su expediente)", "value": "5" }
+        ]
+      }
+    ]
+  },
+
+  "launch": {
+    "version": "0.2.0",
+    "configurations": [
+      {
+        "name": "Front: depurar en Chrome",
+        "type": "chrome",
+        "request": "launch",
+        "url": "http://localhost:3000",
+        "webRoot": "${workspaceFolder:Front · React}/src"
+      },
+      {
+        "name": "API: escuchar Xdebug",
+        "type": "php",
+        "request": "launch",
+        "port": 9003,
+        "pathMappings": { "${workspaceFolder:API · Laravel}": "${workspaceFolder:API · Laravel}" }
+      }
+    ]
+  }
+}

@@ -1,0 +1,4 @@
+# Cada proyecto tiene su propio .gitignore (backend/ y frontend/)
+.DS_Store
+Thumbs.db
+*.log
