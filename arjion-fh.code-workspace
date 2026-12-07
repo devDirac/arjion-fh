@@ -144,6 +144,30 @@
         "problemMatcher": []
       },
       {
+        "label": "5. Arjion: base limpia (borra la base, sin datos demo)",
+        "type": "shell",
+        "command": "php artisan migrate:fresh --force && php artisan db:seed --class=FhCatalogosBaseSeeder --force",
+        "options": { "cwd": "${workspaceFolder:API · Laravel}" },
+        "presentation": { "reveal": "always", "panel": "shared", "focus": true },
+        "problemMatcher": []
+      },
+      {
+        "label": "6. Arjion: ensayo de migración (no guarda nada)",
+        "type": "shell",
+        "command": "php artisan fh:migrar-arjion --simular",
+        "options": { "cwd": "${workspaceFolder:API · Laravel}" },
+        "presentation": { "reveal": "always", "panel": "shared", "focus": true },
+        "problemMatcher": []
+      },
+      {
+        "label": "7. Arjion: migrar catálogos y usuarios",
+        "type": "shell",
+        "command": "php artisan fh:migrar-arjion",
+        "options": { "cwd": "${workspaceFolder:API · Laravel}" },
+        "presentation": { "reveal": "always", "panel": "shared", "focus": true },
+        "problemMatcher": []
+      },
+      {
         "label": "API: aplicar transferencias vencidas",
         "type": "shell",
         "command": "php artisan fh:aplicar-transferencias",

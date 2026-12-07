@@ -39,7 +39,7 @@ class Colaborador extends Authenticatable
     ];
 
     protected $appends = ['nombre_completo', 'tiene_foto'];
-    protected $hidden = ['foto_path', 'remember_token', 'password'];
+    protected $hidden = ['foto_path', 'remember_token', 'password', 'password_legacy'];
 
     public function getNombreCompletoAttribute(): string
     {

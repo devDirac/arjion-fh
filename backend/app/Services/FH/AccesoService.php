@@ -62,6 +62,7 @@ class AccesoService
         $temporal = $this->generarTemporal();
         $c->forceFill([
             'password' => Hash::make($temporal),
+            'password_legacy' => null,
             'debe_cambiar_password' => true,
             'password_actualizado_at' => now(),
         ])->save();
@@ -93,7 +94,7 @@ class AccesoService
         $c = Colaborador::where('usuario', $usuario)
             ->orWhere(fn ($q) => $q->whereNotNull('correo')->where('correo', $usuario))
             ->first();
-        if (!$c || !$c->password || !Hash::check($password, $c->password)) {
+        if (!$c || !$this->passwordValida($c, $password)) {
             RateLimiter::hit($llave, self::BLOQUEO_SEGUNDOS);
             throw new ReglaNegocioException('Usuario o contraseña incorrectos.');
         }
@@ -102,6 +103,27 @@ class AccesoService
             throw new ReglaNegocioException('Tu usuario no está activo. Consulta a Factor Humano.');
         }
         return $c;
+    }
+
+    /**
+     * Contraseña propia (bcrypt) o, si viene de Arjion y aún no tiene una propia, la de Arjion (MD5).
+     * Al entrar con la de Arjion se guarda en bcrypt y se borra la anterior.
+     */
+    private function passwordValida(Colaborador $c, string $password): bool
+    {
+        if ($c->password) {
+            return Hash::check($password, $c->password);
+        }
+        if ($c->password_legacy && hash_equals(strtolower($c->password_legacy), md5($password))) {
+            $c->forceFill([
+                'password' => Hash::make($password),
+                'password_legacy' => null,
+                'password_actualizado_at' => now(),
+            ])->save();
+            BitacoraService::registrar('ACTUALIZAR_PASSWORD_ARJION', $c, 'Entró con su contraseña de Arjion; se guardó con cifrado nuevo', null, null, $c->id);
+            return true;
+        }
+        return false;
     }
 
     public function cambiarPassword(Colaborador $c, ?string $actual, string $nueva): void
@@ -115,6 +137,7 @@ class AccesoService
         $this->asegurarUsuario($c);
         $c->forceFill([
             'password' => Hash::make($nueva),
+            'password_legacy' => null,
             'debe_cambiar_password' => false,
             'password_actualizado_at' => now(),
         ])->save();
@@ -130,6 +153,8 @@ class AccesoService
         return [
             'usuario' => $c->usuario,
             'tiene_password' => (bool) $c->password,
+            // Migrado de Arjion: puede entrar con su contraseña de allá hasta que la cambie
+            'password_de_arjion' => !$c->password && (bool) $c->password_legacy,
             'debe_cambiar_password' => (bool) $c->debe_cambiar_password,
             'password_actualizado_at' => $c->password_actualizado_at?->toDateTimeString(),
             'ultimo_acceso_at' => $c->ultimo_acceso_at?->toDateTimeString(),

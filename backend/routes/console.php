@@ -30,3 +30,69 @@ Artisan::command('fh:token {legacy_id_usuario}', function (string $legacy_id_usu
     $this->line('Id cifrado:  ' . cifrarTexto($legacy_id_usuario, config('app.key_arjion')));
     return 0;
 })->purpose('Desarrollo: token de un colaborador demo para probar la API');
+
+// Migra catálogos y usuarios de Arjion (db_dirac, conexión mysql_arjion) a las tablas fh_*.
+// Se puede repetir: cada registro se reconoce por su id de Arjion. Ver backend/README.md › Migración desde Arjion.
+Artisan::command('fh:migrar-arjion
+        {--simular : Corre todo y al final deshace los cambios (solo reporta)}
+        {--solo-catalogos : Migra solo los catálogos}
+        {--solo-nuevos : No actualiza lo que ya se migró antes, solo agrega lo nuevo}
+        {--forzar : Corre aunque la base tenga datos demo}
+        {--conexion= : Conexión de Arjion (por omisión mysql_arjion)}', function () {
+    $conexion = $this->option('conexion') ?: config('fh.conexion_arjion', 'mysql_arjion');
+    try {
+        $tablas = \Illuminate\Support\Facades\DB::connection($conexion)->table('usuarios_dirac')->count();
+    } catch (\Throwable $e) {
+        $this->error("No se pudo leer Arjion con la conexión «{$conexion}»: " . $e->getMessage());
+        $this->line('Revisa DB_HOST_ARJION, DB_DATABASE_ARJION, DB_USERNAME_ARJION y DB_PASSWORD_ARJION en backend/.env.');
+        return 1;
+    }
+    if (!$this->option('forzar') && \App\Models\FH\Colaborador::where('correo', 'like', '%@demo.test')->exists()) {
+        $this->error('Esta base tiene los datos demo (Laura, Mario, Fernanda...): sus ids chocan con los de Arjion.');
+        $this->line('Empieza con una base limpia:  php artisan migrate:fresh  y luego  php artisan db:seed --class=FhCatalogosBaseSeeder');
+        $this->line('(o usa --forzar si sabes lo que haces).');
+        return 1;
+    }
+
+    $simular = (bool) $this->option('simular');
+    $this->info(($simular ? 'SIMULACIÓN · ' : '') . "Migrando desde Arjion ({$tablas} usuarios en usuarios_dirac)...");
+    $servicio = app(\App\Services\FH\MigracionArjionService::class)
+        ->conexion($conexion)
+        ->soloNuevos((bool) $this->option('solo-nuevos'));
+
+    \Illuminate\Support\Facades\DB::beginTransaction();
+    try {
+        $servicio->migrar(!$this->option('solo-catalogos'));
+        $simular ? \Illuminate\Support\Facades\DB::rollBack() : \Illuminate\Support\Facades\DB::commit();
+    } catch (\Throwable $e) {
+        \Illuminate\Support\Facades\DB::rollBack();
+        $this->error('La migración se detuvo y no se guardó nada: ' . $e->getMessage());
+        $this->line($e->getFile() . ':' . $e->getLine());
+        return 1;
+    }
+
+    $this->table(
+        ['Qué', 'Nuevos', 'Actualizados', 'Vinculados a existentes', 'Omitidos'],
+        collect($servicio->conteo())->map(fn ($c, $que) => [$que, ...$c])->values()->all()
+    );
+
+    $avisos = $servicio->avisos();
+    $archivo = storage_path('app/private/migracion-arjion/' . now()->format('Ymd-His-v') . ($simular ? '-simulacion' : '') . '.csv');
+    @mkdir(dirname($archivo), 0775, true);
+    $f = fopen($archivo, 'w');
+    fwrite($f, "\xEF\xBB\xBF"); // BOM para que Excel respete acentos
+    fputcsv($f, ['Qué', 'Id en Arjion', 'Aviso']);
+    foreach ($avisos as $a) {
+        fputcsv($f, $a);
+    }
+    fclose($f);
+
+    if ($avisos) {
+        $this->warn(count($avisos) . ' avisos (datos que se dejaron vacíos o no se migraron). Resumen:');
+        $resumen = collect($avisos)->map(fn ($a) => preg_replace(['/«[^»]*»/u', '/\d+/'], ['«…»', 'N'], $a[2]))->countBy()->sortDesc();
+        $this->table(['Aviso', 'Veces'], $resumen->map(fn ($n, $t) => [$t, $n])->values()->all());
+    }
+    $this->line("Detalle de avisos: {$archivo}");
+    $this->info($simular ? 'Simulación terminada: no se guardó nada.' : 'Migración terminada.');
+    return 0;
+})->purpose('Migra catálogos y usuarios de Arjion (db_dirac) al módulo de Factor Humano');

@@ -1,6 +1,6 @@
 # Arjion · Factor Humano (API)
 
-Backend del nuevo módulo de Factor Humano de Arjion V12.26. Laravel 12 + Sanctum + MySQL 8, con las mismas convenciones que `compras-arjion-back`.
+Backend del nuevo módulo de Factor Humano de Arjion V12.26. Laravel 13 (PHP 8.5) + Sanctum + MySQL 8, con las mismas convenciones que `compras-arjion-back`.
 
 ## Instalación
 
@@ -10,7 +10,7 @@ cp .env.example .env          # configurar DB_*, DB_*_ARJION y KEY_SECRET
 php artisan key:generate
 php artisan migrate
 php artisan db:seed           # permisos, roles, flujos y catálogos base (en local agrega datos demo)
-php artisan test              # 54 pruebas de los flujos principales
+php artisan test              # 59 pruebas de los flujos principales
 ```
 
 Cron del servidor (aplica transferencias autorizadas en su fecha efectiva):
@@ -76,13 +76,14 @@ app/
     ExcelColaboradoresService exportación, plantilla e importación (PhpSpreadsheet)
     CorreoMasivoService      envío masivo con variables, adjuntos y estatus por destinatario
     AccesoService            usuario y contraseña: generar temporal, validar con límite de intentos, cambiar
+    MigracionArjionService   migración de catálogos y usuarios desde db_dirac (comando fh:migrar-arjion)
     PermisoService           roles con alcance PROPIO / EQUIPO / AREA / DIRECCION / EMPRESA / TODO
     BitacoraService          registro de cada movimiento (quién, cuándo, antes y después)
-database/migrations/         14 migraciones fh_* (3 del 25/11: autorización por rol e incidencias, requisiciones, correos; 1 del 01/12: porcentaje de transferencia, lugar de trabajo, permiso incidencias.equipo; 1 del 02/12: contraseña y último acceso)
+database/migrations/         15 migraciones fh_* (3 del 25/11: autorización por rol e incidencias, requisiciones, correos; 1 del 01/12: porcentaje de transferencia, lugar de trabajo, permiso incidencias.equipo; 1 del 02/12: contraseña y último acceso; 1 del 07/12: contraseña de Arjion)
 database/seeders/            FhCatalogosBaseSeeder (producción) y FhDemoSeeder (solo local/pruebas)
 tests/Feature/FH/            pruebas de sesión, permisos, colaboradores, movimientos, expediente,
                              revisión de roles (RevisionRolesTest), requisición/Excel/foto/correos (PendientesModuloTest)
-                             y acceso con contraseña y borradores (AccesoTest)
+                             acceso con contraseña y borradores (AccesoTest) y migración desde Arjion (MigracionArjionTest)
 resources/views/fh/pdf/      formatos PDF: requisición (SC-FO-DAF-02), notificación de alta (SC-FO-DAF-03), solicitud de empleo
 ```
 
@@ -164,7 +165,51 @@ y un proceso `php artisan queue:work` supervisado; el historial muestra el avanc
 Pie de página como en Arjion: `FH_FORMATO_REQUISICION_REV`, `FH_FORMATO_NOTIFICACION_REV` y sus `_FECHA` en `.env`
 (la revisión y fecha que asigna Calidad). Ciudad: `FH_CIUDAD_DOCUMENTOS`.
 
+## Migración desde Arjion (catálogos y usuarios)
+
+`php artisan fh:migrar-arjion` lee `db_dirac` con la conexión `mysql_arjion` (`DB_*_ARJION` en `.env`; basta un
+usuario de **solo lectura**) y llena las tablas `fh_*`. Nunca escribe en Arjion.
+
+```bash
+php artisan migrate:fresh                              # base limpia (sin datos demo)
+php artisan db:seed --class=FhCatalogosBaseSeeder      # permisos, roles, flujos y catálogos base
+php artisan fh:migrar-arjion --simular                 # ensayo: reporta y deshace todo
+php artisan fh:migrar-arjion                           # migración real
+```
+
+| Opción | Para qué |
+| --- | --- |
+| `--simular` | Corre todo dentro de una transacción y al final la deshace: solo reporta |
+| `--solo-catalogos` | Migra solo los catálogos |
+| `--solo-nuevos` | No toca lo que ya se migró antes; solo agrega lo nuevo de Arjion |
+| `--forzar` | Corre aunque la base tenga los datos demo (no recomendado: sus ids chocan con los de Arjion) |
+| `--conexion=` | Otra conexión de Arjion (por omisión `mysql_arjion`) |
+
+Se puede repetir las veces que haga falta (por ejemplo, justo antes de arrancar): cada registro se reconoce por su id de
+Arjion (`legacy_id`, `legacy_id_usuario`) y se actualiza en lugar de duplicarse. Todo va en una transacción: si algo
+falla, no se guarda nada. Al final muestra un resumen y deja el detalle de avisos en
+`storage/app/private/migracion-arjion/*.csv` (se abre en Excel).
+
+Qué se migra y cómo:
+
+| Arjion | Nuevo | Notas |
+| --- | --- | --- |
+| `cat_empresas`, `cat_areas` (direcciones), `cat_perfil_dirac`, `proyectos_sgi`, `cat_escolaridad`, `cat_certificaciones`, `cat_archivos_usuarios`, `cat_gfh_vacunas` | catálogos `fh_cat_*` | Si el catálogo base ya tiene un registro con el mismo nombre, se vincula en vez de duplicarse. Clave vacía o repetida → se genera una |
+| ubicación física (1 OC, 2 HO, 3 IT, 0 Otra) y transporte (1–8) | `fh_cat_ubicaciones`, `fh_cat_transportes` | Valores fijos del formulario de Arjion |
+| `cat_areas_direcciones` (áreas) | `fh_empresa_direccion` + `fh_cat_areas` | En Arjion el área no depende de la empresa; aquí sí: se crea el área en cada empresa que la usa (sin personal: en la empresa principal de su dirección) |
+| `usuarios_dirac` + `direcciones` + `usuario_area_direccion` + `usuario_perfil_dirac` | `fh_colaboradores` + `fh_colaborador_domicilios` | Activo = `status 1` y `eliminado 1`; lo demás es baja (con su fecha y motivo). Apellidos se separan en paterno y materno (respeta "de la", "del", "de los"...). Colonia, municipio, estado y CP salen del catálogo de direcciones de Arjion |
+| `jefe_inmediato` | `id_jefe_inmediato` + historial | Jefes inexistentes o ciclos (A jefe de B y B de A) se dejan vacíos con aviso |
+| `id_director_area` | director de cada empresa–dirección | El más frecuente entre su personal activo |
+| — | roles | Colaborador a todo activo; Director a cada director; Director General a quien dirige la "Dirección General"; Jefe a quien tiene gente a su cargo o era nivel A. **Factor Humano (ADMIN_FH) se asigna a mano** en Roles, permisos y flujos |
+| `usuario_proyecto` | proyecto principal (100%) | Desde la fecha de ingreso |
+| `contrasenia` (MD5) | `password_legacy` | Cada quien entra con su usuario (o correo) y su contraseña de Arjion; al primer ingreso se guarda con bcrypt y se borra la anterior |
+
+Correo, usuario, CURP y número de control deben ser únicos: si en Arjion se repiten, se queda con el dato el registro
+activo más antiguo (o, entre bajas, la más reciente) y a los demás se les deja vacío, con aviso.
+
 ## Pendiente (siguientes fases)
 
-- Comandos de migración desde `db_dirac` (incluye `fh_req_personal` y candidatos).
+- Migración del resto de Arjion: historial de sueldos (`dcmx_historico_sueldo`), documentos (`usuarios_archivos` y sus
+  archivos), fotos, incidencias (`gfh_*`), vacunas, cursos, CV, horarios, trayectoria de proyectos y requisiciones
+  (`fh_req_personal`, candidatos).
 - Integración y despliegue: enlace desde el menú de Arjion, cron de transferencias, worker de cola, `KEY_SECRET` real, CORS de producción.

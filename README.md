@@ -5,7 +5,7 @@ Un solo proyecto con dos partes:
 ```
 arjion-fh/
 ├── arjion-fh.code-workspace   ← abrir este archivo en VS Code
-├── backend/                   API · Laravel 12 + Sanctum + MySQL 8
+├── backend/                   API · Laravel 13 + Sanctum + MySQL 8
 └── frontend/                  Front · React 18 + TypeScript (tema propio, menú lateral)
 ```
 
@@ -39,13 +39,30 @@ y quita el `;` de `extension=gd`, `extension=zip` y `extension=fileinfo`. Se usa
 
 | Tarea | Para qué |
 | --- | --- |
-| `API: pruebas` | 54 pruebas de la API (`Ctrl+Shift+P › Ejecutar tarea de prueba`) |
+| `API: pruebas` | 59 pruebas de la API (`Ctrl+Shift+P › Ejecutar tarea de prueba`) |
 | `Front: revisar tipos (TypeScript)` | Errores de tipos en el panel de problemas |
 | `Front: formatear (Prettier)` | Formato que exige el build |
 | `Front: build de producción` | Genera `frontend/build` |
 | `API: aplicar transferencias vencidas` | Lo que en el servidor hace el cron diario |
 
 Depuración (**Ejecutar y depurar**): `Front: depurar en Chrome` y `API: escuchar Xdebug` (requiere Xdebug en PHP).
+
+## Traer los datos de Arjion
+
+Con los datos de conexión a `db_dirac` en `backend/.env` (`DB_HOST_ARJION`, `DB_DATABASE_ARJION`,
+`DB_USERNAME_ARJION`, `DB_PASSWORD_ARJION`), en una base **sin datos demo**:
+
+```bat
+cd backend
+php artisan migrate:fresh
+php artisan db:seed --class=FhCatalogosBaseSeeder
+php artisan fh:migrar-arjion --simular
+php artisan fh:migrar-arjion
+```
+
+En VS Code son las tareas `5. Arjion: base limpia`, `6. Arjion: ensayo de migración` y `7. Arjion: migrar catálogos y usuarios`.
+Migra catálogos y usuarios (con sus contraseñas de Arjion). Detalles en
+[`backend/README.md` › Migración desde Arjion](backend/README.md#migración-desde-arjion-catálogos-y-usuarios).
 
 ## Sin VS Code
 

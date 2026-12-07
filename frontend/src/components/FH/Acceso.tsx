@@ -32,6 +32,7 @@ export interface AccesoNuevo {
 export interface ResumenAcceso {
   usuario: string | null;
   tiene_password: boolean;
+  password_de_arjion?: boolean;
   debe_cambiar_password: boolean;
   password_actualizado_at: string | null;
   ultimo_acceso_at: string | null;
@@ -336,7 +337,9 @@ export const PanelAcceso: React.FC<{
   const [error, setError] = useState("");
   const [nuevo, setNuevo] = useState<AccesoNuevo | null>(null);
 
-  const estado = !acceso.tiene_password
+  const estado = acceso.password_de_arjion
+    ? { color: "info" as const, texto: "Entra con su contraseña de Arjion" }
+    : !acceso.tiene_password
     ? acceso.entra_por_arjion
       ? { color: "default" as const, texto: "Entra desde Arjion (sin contraseña propia)" }
       : { color: "warning" as const, texto: "Sin contraseña" }
