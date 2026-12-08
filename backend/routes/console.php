@@ -96,3 +96,35 @@ Artisan::command('fh:migrar-arjion
     $this->info($simular ? 'Simulación terminada: no se guardó nada.' : 'Migración terminada.');
     return 0;
 })->purpose('Migra catálogos y usuarios de Arjion (db_dirac) al módulo de Factor Humano');
+
+// Da (o quita) un rol desde la terminal. Sirve para el primer administrador de Factor Humano después de
+// migrar de Arjion, cuando todavía nadie puede entrar a Roles, permisos y flujos.
+Artisan::command('fh:asignar-rol
+        {colaborador : Usuario, correo o id de Arjion}
+        {rol=ADMIN_FH : Clave del rol (ADMIN_FH, DIRECTOR_GENERAL, DIRECTOR, JEFE, COLABORADOR, CONSULTA)}
+        {--quitar : Quita el rol en vez de darlo}', function () {
+    $buscar = trim((string) $this->argument('colaborador'));
+    $c = \App\Models\FH\Colaborador::where('usuario', $buscar)->orWhere('correo', \Illuminate\Support\Str::lower($buscar))
+        ->when(ctype_digit($buscar), fn ($q) => $q->orWhere('legacy_id_usuario', (int) $buscar))
+        ->get();
+    if ($c->count() !== 1) {
+        $this->error($c->isEmpty() ? "No encontré a «{$buscar}»." : "«{$buscar}» coincide con {$c->count()} colaboradores; usa su usuario o su correo.");
+        return 1;
+    }
+    $c = $c->first();
+    $rol = \App\Models\FH\Rol::where('clave', \Illuminate\Support\Str::upper($this->argument('rol')))->first();
+    if (!$rol) {
+        $this->error('Ese rol no existe. Roles: ' . \App\Models\FH\Rol::orderBy('clave')->pluck('clave')->implode(', '));
+        return 1;
+    }
+    if ($this->option('quitar')) {
+        $c->roles()->detach($rol->id);
+        $this->info("Se quitó el rol {$rol->clave} a {$c->nombre_completo}.");
+    } else {
+        $c->roles()->syncWithoutDetaching([$rol->id]);
+        $this->info("{$c->nombre_completo} ya tiene el rol {$rol->clave}.");
+    }
+    \App\Services\FH\BitacoraService::registrar('ASIGNAR_ROLES', $c, ($this->option('quitar') ? 'Rol quitado' : 'Rol asignado') . " desde la terminal: {$rol->clave}", null, null, $c->id);
+    $this->line('Roles actuales: ' . $c->roles()->pluck('clave')->implode(', '));
+    return 0;
+})->purpose('Da o quita un rol a un colaborador (por ejemplo, el primer administrador de Factor Humano)');

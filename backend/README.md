@@ -10,7 +10,7 @@ cp .env.example .env          # configurar DB_*, DB_*_ARJION y KEY_SECRET
 php artisan key:generate
 php artisan migrate
 php artisan db:seed           # permisos, roles, flujos y catálogos base (en local agrega datos demo)
-php artisan test              # 59 pruebas de los flujos principales
+php artisan test              # 60 pruebas de los flujos principales
 ```
 
 Cron del servidor (aplica transferencias autorizadas en su fecha efectiva):
@@ -200,7 +200,7 @@ Qué se migra y cómo:
 | `usuarios_dirac` + `direcciones` + `usuario_area_direccion` + `usuario_perfil_dirac` | `fh_colaboradores` + `fh_colaborador_domicilios` | Activo = `status 1` y `eliminado 1`; lo demás es baja (con su fecha y motivo). Apellidos se separan en paterno y materno (respeta "de la", "del", "de los"...). Colonia, municipio, estado y CP salen del catálogo de direcciones de Arjion |
 | `jefe_inmediato` | `id_jefe_inmediato` + historial | Jefes inexistentes o ciclos (A jefe de B y B de A) se dejan vacíos con aviso |
 | `id_director_area` | director de cada empresa–dirección | El más frecuente entre su personal activo |
-| — | roles | Colaborador a todo activo; Director a cada director; Director General a quien dirige la "Dirección General"; Jefe a quien tiene gente a su cargo o era nivel A. **Factor Humano (ADMIN_FH) se asigna a mano** en Roles, permisos y flujos |
+| — | roles | Colaborador a todo activo; Director a cada director; Director General a quien dirige la "Dirección General"; Jefe a quien tiene gente a su cargo o era nivel A. **Factor Humano (ADMIN_FH) se asigna a mano**: el primero con `php artisan fh:asignar-rol <usuario o correo> ADMIN_FH`; los demás, desde Roles, permisos y flujos |
 | `usuario_proyecto` | proyecto principal (100%) | Desde la fecha de ingreso |
 | `contrasenia` (MD5) | `password_legacy` | Cada quien entra con su usuario (o correo) y su contraseña de Arjion; al primer ingreso se guarda con bcrypt y se borra la anterior |
 

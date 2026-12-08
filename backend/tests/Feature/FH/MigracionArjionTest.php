@@ -228,4 +228,16 @@ class MigracionArjionTest extends FhTestCase
         $this->assertSame(['Hernández', null], $m->separarApellidos('Hernández'));
         $this->assertSame(['Ramírez', 'de la Torre García'], $m->separarApellidos('Ramírez de la Torre García'));
     }
+
+    public function test_asignar_rol_desde_la_terminal(): void
+    {
+        $this->migrar();
+        $this->assertSame(0, Artisan::call('fh:asignar-rol', ['colaborador' => 'rgomez']));
+        $rosa = Colaborador::where('legacy_id_usuario', 501)->first();
+        $this->assertTrue($rosa->roles()->pluck('clave')->contains('ADMIN_FH'));
+        $this->assertSame(0, Artisan::call('fh:asignar-rol', ['colaborador' => 'rosa.gomez@orion.mx', 'rol' => 'admin_fh', '--quitar' => true]));
+        $this->assertFalse($rosa->roles()->pluck('clave')->contains('ADMIN_FH'));
+        $this->assertSame(1, Artisan::call('fh:asignar-rol', ['colaborador' => 'nadie']));
+        $this->assertSame(1, Artisan::call('fh:asignar-rol', ['colaborador' => 'rgomez', 'rol' => 'NO_EXISTE']));
+    }
 }
