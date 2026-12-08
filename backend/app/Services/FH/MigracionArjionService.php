@@ -164,7 +164,7 @@ class MigracionArjionService
         $existentes = DB::table($tabla)->get(['id', 'clave', 'nombre', 'legacy_id']);
         $porLegacy = $existentes->whereNotNull('legacy_id')->keyBy('legacy_id');
         $porNombre = $existentes->whereNull('legacy_id')->keyBy(fn ($e) => $this->normal($e->nombre));
-        $claves = $existentes->pluck('id', 'clave')->mapWithKeys(fn ($id, $c) => [Str::upper($c) => $id])->all();
+        $claves = $existentes->pluck('id', 'clave')->mapWithKeys(fn ($id, $c) => [$this->llave($c) => $id])->all();
 
         foreach ($filas as $r) {
             $datos = $mapear($r);
@@ -197,7 +197,7 @@ class MigracionArjionService
             $id = DB::table($tabla)->insertGetId($datos + [
                 'clave' => $clave, 'legacy_id' => $r->id, 'created_at' => now(), 'updated_at' => now(),
             ]);
-            $claves[Str::upper($clave)] = $id;
+            $claves[$this->llave($clave)] = $id;
             $this->mapa[$entidad][$r->id] = $id;
             $this->conteo[$entidad][0]++;
         }
@@ -235,10 +235,9 @@ class MigracionArjionService
         $this->conteo['colaboradores'] ??= [0, 0, 0, 0];
         $this->conteo['domicilios'] ??= [0, 0, 0, 0];
 
-        $unicos = $this->valoresUnicos();
         foreach ($usuarios as $u) {
             $d = $datos->get($u->id_usuario);
-            $fila = $this->datosColaborador($u, $d, $areaDe->get($u->id_usuario), $areasLegadas, $puestoDe->get($u->id_usuario), $unicos);
+            $fila = $this->datosColaborador($u, $d, $areaDe->get($u->id_usuario), $areasLegadas, $puestoDe->get($u->id_usuario));
             if (!$fila) {
                 continue;
             }
@@ -261,7 +260,6 @@ class MigracionArjionService
                 $this->conteo['colaboradores'][0]++;
             }
             $this->mapa['colaboradores'][$u->id_usuario] = $id;
-            $this->reservarUnicos($unicos, $fila, $id);
             if ($d) {
                 $this->domicilio($id, $d, $domicilios);
             }
@@ -273,7 +271,7 @@ class MigracionArjionService
         $this->asignaciones($usuarios, $proyectoDe);
     }
 
-    private function datosColaborador(object $u, ?object $d, ?object $ua, Collection $areas, ?object $up, array $unicos): ?array
+    private function datosColaborador(object $u, ?object $d, ?object $ua, Collection $areas, ?object $up): ?array
     {
         $nombre = $this->texto($u->nombre, 100);
         [$paterno, $materno] = $this->separarApellidos((string) $u->apellidos);
@@ -301,16 +299,16 @@ class MigracionArjionService
         $activo = $u->activo;
         $motivo = (int) ($u->motivo_baja ?? 0);
         $fila = [
-            'no_control' => $this->unico('no_control', $u->no_control ? (string) $u->no_control : null, $id, $unicos, $u->id_usuario, 'No. de control'),
-            'usuario' => $this->unico('usuario', $this->texto($u->usuario, 60), $id, $unicos, $u->id_usuario, 'Usuario'),
+            'no_control' => $this->unico('no_control', $u->no_control ? (string) $u->no_control : null, $id, $u->id_usuario, 'No. de control'),
+            'usuario' => $this->unico('usuario', $this->texto($u->usuario, 60), $id, $u->id_usuario, 'Usuario'),
             'nombre' => $nombre,
             'apellido_paterno' => $paterno,
             'apellido_materno' => $materno,
             'genero' => $this->genero($u->genero),
             'fecha_nacimiento' => $this->fecha($u->fecha_nacimiento),
-            'curp' => $this->unico('curp', $this->curp($u->curp), $id, $unicos, $u->id_usuario, 'CURP'),
+            'curp' => $this->unico('curp', $this->curp($u->curp), $id, $u->id_usuario, 'CURP'),
             'rfc' => $this->texto(Str::upper(str_replace([' ', '-'], '', (string) $u->rfc)), 13),
-            'correo' => $this->unico('correo', $this->correo($u->correo), $id, $unicos, $u->id_usuario, 'Correo'),
+            'correo' => $this->unico('correo', $this->correo($u->correo), $id, $u->id_usuario, 'Correo'),
             'telefono' => $this->texto($u->telefono, 20),
             'extension' => $u->extension ? $this->texto((string) $u->extension, 10) : null,
             'id_empresa' => $idEmpresa,
@@ -405,7 +403,7 @@ class MigracionArjionService
                     $id = $actual->id;
                 } else {
                     $claves = DB::table('fh_cat_areas')->where('id_empresa_direccion', $ed)->pluck('id', 'clave')
-                        ->mapWithKeys(fn ($i, $c) => [Str::upper($c) => $i])->all();
+                        ->mapWithKeys(fn ($i, $c) => [$this->llave($c) => $i])->all();
                     $id = DB::table('fh_cat_areas')->insertGetId($datos + [
                         'id_empresa_direccion' => $ed,
                         'clave' => $this->claveUnica($a->clave, $nombre, $a->id, 20, $claves),
@@ -663,37 +661,24 @@ class MigracionArjionService
         return $id;
     }
 
-    private function valoresUnicos(): array
-    {
-        $unicos = [];
-        foreach (['no_control', 'usuario', 'curp', 'correo'] as $campo) {
-            $unicos[$campo] = DB::table('fh_colaboradores')->whereNotNull($campo)->pluck('id', $campo)
-                ->mapWithKeys(fn ($id, $v) => [Str::lower($v) => $id])->all();
-        }
-        return $unicos;
-    }
-
-    private function unico(string $campo, ?string $valor, ?int $id, array $unicos, $idUsuario, string $etiqueta): ?string
+    /**
+     * Correo, usuario, CURP y no. de control no se pueden repetir. Se pregunta a la base (y no a un arreglo)
+     * para que decida su intercalación: en MySQL "García" y "garcia" son el mismo valor.
+     */
+    private function unico(string $campo, ?string $valor, ?int $id, $idUsuario, string $etiqueta): ?string
     {
         if ($valor === null) {
             return null;
         }
-        $duenio = $unicos[$campo][Str::lower($valor)] ?? null;
-        if ($duenio && $duenio !== $id) {
-            $otro = array_search($duenio, $this->mapa['colaboradores'] ?? [], true);
-            $this->aviso('colaboradores', $idUsuario, "{$etiqueta} «{$valor}» repetido" . ($otro ? " (lo tiene el usuario {$otro})" : '') . ': queda vacío.');
+        $duenio = DB::table('fh_colaboradores')->where($campo, $valor)
+            ->when($id, fn ($q) => $q->where('id', '!=', $id))
+            ->first(['id', 'legacy_id_usuario']);
+        if ($duenio) {
+            $otro = $duenio->legacy_id_usuario ? " (lo tiene el usuario {$duenio->legacy_id_usuario})" : '';
+            $this->aviso('colaboradores', $idUsuario, "{$etiqueta} «{$valor}» repetido{$otro}: queda vacío.");
             return null;
         }
         return $valor;
-    }
-
-    private function reservarUnicos(array &$unicos, array $fila, int $id): void
-    {
-        foreach (['no_control', 'usuario', 'curp', 'correo'] as $campo) {
-            if (!empty($fila[$campo])) {
-                $unicos[$campo][Str::lower($fila[$campo])] = $id;
-            }
-        }
     }
 
     private function claveUnica(?string $clave, string $nombre, $legacyId, int $largo, array &$claves): string
@@ -704,16 +689,22 @@ class MigracionArjionService
         }
         $base = Str::substr($base, 0, $largo);
         $candidata = $base;
-        if (isset($claves[$candidata])) {
+        if (isset($claves[$this->llave($candidata)])) {
             $sufijo = '-' . $legacyId;
             $candidata = Str::substr($base, 0, $largo - strlen($sufijo)) . $sufijo;
         }
-        for ($n = 2; isset($claves[$candidata]); $n++) {
+        for ($n = 2; isset($claves[$this->llave($candidata)]); $n++) {
             $sufijo = "-{$legacyId}-{$n}";
             $candidata = Str::substr($base, 0, $largo - strlen($sufijo)) . $sufijo;
         }
-        $claves[$candidata] = true;
+        $claves[$this->llave($candidata)] = true;
         return $candidata;
+    }
+
+    /** Como compara MySQL (utf8mb4_unicode_ci): sin distinguir mayúsculas, acentos ni espacios al final. */
+    private function llave(?string $v): string
+    {
+        return Str::upper(rtrim(Str::ascii((string) $v)));
     }
 
     /**
