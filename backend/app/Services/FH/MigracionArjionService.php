@@ -299,16 +299,16 @@ class MigracionArjionService
         $activo = $u->activo;
         $motivo = (int) ($u->motivo_baja ?? 0);
         $fila = [
-            'no_control' => $this->unico('no_control', $u->no_control ? (string) $u->no_control : null, $id, $u->id_usuario, 'No. de control'),
-            'usuario' => $this->unico('usuario', $this->texto($u->usuario, 60), $id, $u->id_usuario, 'Usuario'),
+            'no_control' => $this->unico('no_control', $u->no_control ? (string) $u->no_control : null, $id, $u, 'No. de control'),
+            'usuario' => $this->unico('usuario', $this->texto($u->usuario, 60), $id, $u, 'Usuario'),
             'nombre' => $nombre,
             'apellido_paterno' => $paterno,
             'apellido_materno' => $materno,
             'genero' => $this->genero($u->genero),
             'fecha_nacimiento' => $this->fecha($u->fecha_nacimiento),
-            'curp' => $this->unico('curp', $this->curp($u->curp), $id, $u->id_usuario, 'CURP'),
+            'curp' => $this->unico('curp', $this->curp($u->curp), $id, $u, 'CURP'),
             'rfc' => $this->texto(Str::upper(str_replace([' ', '-'], '', (string) $u->rfc)), 13),
-            'correo' => $this->unico('correo', $this->correo($u->correo), $id, $u->id_usuario, 'Correo'),
+            'correo' => $this->unico('correo', $this->correo($u->correo), $id, $u, 'Correo'),
             'telefono' => $this->texto($u->telefono, 20),
             'extension' => $u->extension ? $this->texto((string) $u->extension, 10) : null,
             'id_empresa' => $idEmpresa,
@@ -665,17 +665,23 @@ class MigracionArjionService
      * Correo, usuario, CURP y no. de control no se pueden repetir. Se pregunta a la base (y no a un arreglo)
      * para que decida su intercalación: en MySQL "García" y "garcia" son el mismo valor.
      */
-    private function unico(string $campo, ?string $valor, ?int $id, $idUsuario, string $etiqueta): ?string
+    private function unico(string $campo, ?string $valor, ?int $id, object $u, string $etiqueta): ?string
     {
         if ($valor === null) {
             return null;
         }
         $duenio = DB::table('fh_colaboradores')->where($campo, $valor)
             ->when($id, fn ($q) => $q->where('id', '!=', $id))
-            ->first(['id', 'legacy_id_usuario']);
+            ->first(['id', 'legacy_id_usuario', 'estatus']);
         if ($duenio) {
-            $otro = $duenio->legacy_id_usuario ? " (lo tiene el usuario {$duenio->legacy_id_usuario})" : '';
-            $this->aviso('colaboradores', $idUsuario, "{$etiqueta} «{$valor}» repetido{$otro}: queda vacío.");
+            // Los activos se procesan primero, así que el dato lo conserva el activo y se quita a la baja
+            // (por ejemplo, el registro anterior de alguien recontratado). Entre dos activos conviene revisarlo.
+            $este = $u->activo ? 'activo' : 'baja';
+            $otro = $duenio->estatus === 'ACTIVO' ? 'activo' : 'baja';
+            $texto = $u->activo && $duenio->estatus === 'ACTIVO'
+                ? "{$etiqueta} «{$valor}» repetido entre DOS ACTIVOS (lo conserva el usuario {$duenio->legacy_id_usuario}): revisar."
+                : "{$etiqueta} «{$valor}» repetido: lo conserva el usuario {$duenio->legacy_id_usuario} ({$otro}) y se deja vacío en este registro ({$este}).";
+            $this->aviso('colaboradores', $u->id_usuario, $texto, $u->activo ? 'ACTIVO' : 'BAJA');
             return null;
         }
         return $valor;
@@ -798,8 +804,8 @@ class MigracionArjionService
         ][$entidad];
     }
 
-    private function aviso(string $entidad, $legacyId, string $texto): void
+    private function aviso(string $entidad, $legacyId, string $texto, ?string $estatus = null): void
     {
-        $this->avisos[] = [$entidad, $legacyId, $texto];
+        $this->avisos[] = [$entidad, $legacyId, $estatus ?? '', $texto];
     }
 }

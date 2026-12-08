@@ -181,6 +181,9 @@ class MigracionArjionTest extends FhTestCase
         $jefes = Colaborador::whereIn('legacy_id_usuario', [503, 504])->pluck('id_jefe_inmediato');
         $this->assertSame(1, $jefes->filter()->count());
         $this->assertStringContainsString('avisos', $salida);
+        // El correo repetido se le quita a la baja; la CURP repetida entre dos activos se marca para revisar
+        $this->assertStringContainsString('se deja vacío en este registro (baja)', $salida);
+        $this->assertStringContainsString('repetido entre DOS ACTIVOS', $salida);
     }
 
     public function test_se_puede_repetir_y_simular_sin_duplicar(): void

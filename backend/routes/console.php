@@ -81,7 +81,7 @@ Artisan::command('fh:migrar-arjion
     @mkdir(dirname($archivo), 0775, true);
     $f = fopen($archivo, 'w');
     fwrite($f, "\xEF\xBB\xBF"); // BOM para que Excel respete acentos
-    fputcsv($f, ['Qué', 'Id en Arjion', 'Aviso']);
+    fputcsv($f, ['Qué', 'Id en Arjion', 'Estatus en Arjion', 'Aviso']);
     foreach ($avisos as $a) {
         fputcsv($f, $a);
     }
@@ -89,7 +89,7 @@ Artisan::command('fh:migrar-arjion
 
     if ($avisos) {
         $this->warn(count($avisos) . ' avisos (datos que se dejaron vacíos o no se migraron). Resumen:');
-        $resumen = collect($avisos)->map(fn ($a) => preg_replace(['/«[^»]*»/u', '/\d+/'], ['«…»', 'N'], $a[2]))->countBy()->sortDesc();
+        $resumen = collect($avisos)->map(fn ($a) => preg_replace(['/«[^»]*»/u', '/\d+/'], ['«…»', 'N'], $a[3]))->countBy()->sortDesc();
         $this->table(['Aviso', 'Veces'], $resumen->map(fn ($n, $t) => [$t, $n])->values()->all());
     }
     $this->line("Detalle de avisos: {$archivo}");
