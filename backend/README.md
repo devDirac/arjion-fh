@@ -78,9 +78,10 @@ app/
     AccesoService            usuario y contraseña: generar temporal, validar con límite de intentos, cambiar
     MigracionArjionService   migración de catálogos, usuarios y sueldos desde db_dirac (comando fh:migrar-arjion)
     SueldoService            sueldo vigente e historial: cada cambio cierra el registro vigente y abre otro
+    CambioSueldoService      cambio de sueldo como trámite: lo solicita FH, lo autoriza Dirección General, se aplica en su fecha
     PermisoService           roles con alcance PROPIO / EQUIPO / AREA / DIRECCION / EMPRESA / TODO
     BitacoraService          registro de cada movimiento (quién, cuándo, antes y después)
-database/migrations/         16 migraciones fh_* (3 del 25/11: autorización por rol e incidencias, requisiciones, correos; 1 del 01/12: porcentaje de transferencia, lugar de trabajo, permiso incidencias.equipo; 1 del 02/12: contraseña y último acceso; 1 del 07/12: contraseña de Arjion; 1 del 08/12: conceptos del historial de sueldos)
+database/migrations/         17 migraciones fh_* (3 del 25/11: autorización por rol e incidencias, requisiciones, correos; 1 del 01/12: porcentaje de transferencia, lugar de trabajo, permiso incidencias.equipo; 1 del 02/12: contraseña y último acceso; 1 del 07/12: contraseña de Arjion; 2 del 08/12: conceptos del historial de sueldos y trámite de cambio de sueldo)
 database/seeders/            FhCatalogosBaseSeeder (producción) y FhDemoSeeder (solo local/pruebas)
 tests/Feature/FH/            pruebas de sesión, permisos, colaboradores, movimientos, expediente,
                              revisión de roles (RevisionRolesTest), requisición/Excel/foto/correos (PendientesModuloTest)
@@ -99,7 +100,7 @@ resources/views/fh/pdf/      formatos PDF: requisición (SC-FO-DAF-02), notifica
 | La baja exige reasignar subordinados, cierra asignaciones y sesiones; no borra nada | `ColaboradorService::darDeBaja` |
 | Proyecto principal + adicionales = 100%; el principal absorbe la diferencia | `AsignacionService` |
 | Alcance: además de su empresa, dirección o área, cada quien alcanza a toda su cadena de mando (gente a su cargo directa e indirecta) aunque esté registrada en otra área; un director también alcanza las direcciones que dirige | `PermisoService` |
-| Sueldo: cada cambio (pestaña Sueldo, edición de datos o transferencia autorizada) cierra el registro vigente y abre otro; lo ve quien tiene `colaboradores.ver_sensibles` sobre la persona (y cada quien el suyo) y lo cambia quien además tiene `colaboradores.editar` | `SueldoService` |
+| Sueldo: un cambio se solicita en la pestaña Sueldo (quien tiene `colaboradores.editar` y `colaboradores.ver_sensibles` sobre la persona, es decir Factor Humano) y lo autoriza la Dirección General (flujo `SUELDO`, configurable); nada cambia hasta que se autoriza y se aplica en su fecha de inicio (al momento o con `fh:aplicar-transferencias`). También cambia con una transferencia autorizada. En datos generales ya no se edita el sueldo de un activo. Cada cambio cierra el registro vigente del historial y abre otro | `CambioSueldoService`, `SueldoService` |
 | Transferencia: la solicita el director; autorizan el director de la dirección que recibe (si es el mismo, se autoriza solo) y la Dirección General; no se aplica hasta la última firma. Con `porcentaje` < 100 reparte el tiempo: agrega una asignación adicional y el proyecto principal conserva el resto | flujo `TRANSFERENCIA` (configurable) |
 | Autorizaciones con suplente por delegación temporal | `fh_delegaciones` |
 | Sueldo, NSS, CURP, RFC y datos médicos solo con `colaboradores.ver_sensibles` | `ColaboradorController` |
@@ -120,7 +121,7 @@ resources/views/fh/pdf/      formatos PDF: requisición (SC-FO-DAF-02), notifica
 | --- | --- |
 | Sesión | `POST iniciarSesion` (Arjion), `POST iniciarSesionUsuario`, `GET getSesion`, `PUT cambiarMiPassword`, `POST cerrarSesion` |
 | Catálogos | `GET getCatalogo/{c}`, `POST createCatalogo/{c}`, `PUT editarCatalogo/{c}`, `PUT activarCatalogo/{c}`, `PUT desactivarCatalogo/{c}` — `{c}`: empresas, direcciones, empresa-direccion, areas, niveles-jerarquicos, puestos, proyectos, ubicaciones, transportes, escolaridades, certificaciones, tipos-documento, vacunas, tipos-incidencia, motivos-baja |
-| Colaboradores | `GET getColaboradores`, `GET getColaboradorPorId`, `POST createColaborador`, `PUT editarColaborador`, `PUT activarColaborador` (trae `acceso_nuevo`), `POST generarAccesoColaborador`, `PUT bajaColaborador`, `GET getAvanceExpediente`, `GET getSubordinados`, `GET getCadenaMando`, `GET getOrganigrama`, `GET getSueldosColaborador`, `POST cambiarSueldoColaborador`, `GET getBitacoraColaborador`, `GET buscarCodigoPostal`, `GET buscarColaboradores` (directorio para selectores) |
+| Colaboradores | `GET getColaboradores`, `GET getColaboradorPorId`, `POST createColaborador`, `PUT editarColaborador`, `PUT activarColaborador` (trae `acceso_nuevo`), `POST generarAccesoColaborador`, `PUT bajaColaborador`, `GET getAvanceExpediente`, `GET getSubordinados`, `GET getCadenaMando`, `GET getOrganigrama`, `GET getSueldosColaborador`, `POST solicitarCambioSueldo`, `PUT cancelarCambioSueldo`, `GET getBitacoraColaborador`, `GET buscarCodigoPostal`, `GET buscarColaboradores` (directorio para selectores) |
 | Documentos | `GET getDocumentosColaborador`, `POST subirDocumento`, `PUT marcarDocumento`, `PUT validarDocumento`, `GET descargarDocumento`, `GET getDocumentosPorVencer` |
 | Expediente | `GET getExpedienteSeccion/{s}`, `POST createExpedienteSeccion/{s}`, `POST editarExpedienteSeccion/{s}`, `DELETE eliminarExpedienteSeccion/{s}`, `GET descargarArchivoExpediente/{s}` — `{s}`: educacion, experiencia, certificaciones, idiomas, cursos, vacunas |
 | Horarios | `GET getHorarios`, `POST createHorario`, `PUT editarHorario`, `PUT asignarHorarioColaborador` |

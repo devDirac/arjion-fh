@@ -8,6 +8,11 @@ use Illuminate\Support\Facades\Schedule;
 // En el servidor: cron "* * * * * php artisan schedule:run"
 Artisan::command('fh:aplicar-transferencias', function (TransferenciaService $servicio) {
     $total = $servicio->aplicarVencidas();
+    // Los cambios de sueldo autorizados también se aplican en su fecha de inicio
+    $sueldos = app(\App\Services\FH\CambioSueldoService::class)->aplicarVencidos();
+    if ($sueldos) {
+        $this->info("Cambios de sueldo aplicados: {$sueldos}");
+    }
     $this->info("Transferencias aplicadas: {$total}");
 })->purpose('Aplica transferencias autorizadas con fecha efectiva vencida');
 

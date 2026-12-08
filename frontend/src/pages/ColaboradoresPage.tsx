@@ -273,7 +273,11 @@ const ColaboradoresPage: React.FC = () => {
               </Box>
             ),
           },
-          { campo: "empresa.clave", titulo: "Empresa" },
+          {
+            campo: "empresa.nombre",
+            titulo: "Empresa",
+            render: (c) => c.empresa?.nombre || c.empresa?.clave || "—",
+          },
           {
             campo: "proyectos",
             titulo: "Proyectos",

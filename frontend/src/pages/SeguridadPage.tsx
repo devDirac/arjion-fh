@@ -259,6 +259,7 @@ const Flujos: React.FC = () => {
           <MenuItem value="TRANSFERENCIA">Transferencias</MenuItem>
           <MenuItem value="REQUISICION">Requisición de personal</MenuItem>
           <MenuItem value="INCIDENCIA">Incidencias (Home Office, vacaciones, incapacidad)</MenuItem>
+          <MenuItem value="SUELDO">Cambios de sueldo</MenuItem>
         </TextField>
         <Box flexGrow={1} />
         <Button

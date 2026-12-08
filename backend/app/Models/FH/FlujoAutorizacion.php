@@ -20,7 +20,7 @@ class FlujoAutorizacion extends Model
     public const TIPOS = [self::JEFE_INMEDIATO, self::DIRECTOR_ORIGEN, self::DIRECTOR_DESTINO, self::DIRECTOR_GENERAL, self::ROL, self::COLABORADOR];
 
     /** Trámites que usan el motor de autorizaciones. */
-    public const TRAMITES = ['TRANSFERENCIA', 'REQUISICION', 'INCIDENCIA'];
+    public const TRAMITES = ['TRANSFERENCIA', 'REQUISICION', 'INCIDENCIA', 'SUELDO'];
 
     public function colaborador()
     {

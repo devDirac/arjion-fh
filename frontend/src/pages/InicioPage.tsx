@@ -129,6 +129,7 @@ const ICONO_TRAMITE: Record<string, [string, string]> = {
   TRANSFERENCIA: ["swap_horiz", COLORES.indigo],
   INCIDENCIA: ["event_available", COLORES.cielo],
   REQUISICION: ["person_search", COLORES.naranja],
+  SUELDO: ["payments", COLORES.verde],
 };
 
 const InicioPage: React.FC = () => {
@@ -400,6 +401,14 @@ const resumenPendiente = (a: Autorizacion): React.ReactNode => {
       <>
         {t.tipo?.nombre} de <b>{nombrePersona(t.colaborador)}</b> del {formatoFecha(t.fecha_inicio)}{" "}
         al {formatoFecha(t.fecha_fin)}
+      </>
+    );
+  }
+  if (a.tipo_tramite === "SUELDO") {
+    return (
+      <>
+        Cambio de sueldo de <b>{nombrePersona(t.colaborador)}</b> desde el{" "}
+        {formatoFecha(t.fecha_inicio)}
       </>
     );
   }

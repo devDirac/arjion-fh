@@ -8,39 +8,71 @@ use App\Models\FH\HistorialSueldo;
 /** Sueldo con historial, búsqueda por varias palabras y alcance por cadena de mando (08/12/2026). */
 class SueldosYAlcanceTest extends FhTestCase
 {
-    public function test_fh_cambia_el_sueldo_y_queda_el_historial(): void
+    public function test_fh_solicita_el_cambio_de_sueldo_y_dg_lo_autoriza(): void
     {
         $this->como(6);
         $diana = $this->diana();
-        $this->putJson('/api/fh/editarColaborador', ['id' => $diana->id, 'sueldo_contrato' => 30000])->assertOk();
 
-        $this->postJson('/api/fh/cambiarSueldoColaborador', [
-            'id' => $diana->id, 'sueldo' => 35000, 'compensaciones' => 1500, 'fecha_inicio' => '2026-12-16', 'motivo' => 'Aumento anual',
-        ])->assertOk()->assertJsonPath('motivo', 'Aumento anual');
+        // En datos generales ya no se puede cambiar el sueldo de un activo
+        $this->putJson('/api/fh/editarColaborador', ['id' => $diana->id, 'sueldo_contrato' => 30000])
+            ->assertStatus(422)->assertJsonPath('data.sueldo_contrato.0', 'Usa la pestaña Sueldo.');
 
-        // Fecha anterior al sueldo vigente: no
-        $this->postJson('/api/fh/cambiarSueldoColaborador', [
-            'id' => $diana->id, 'sueldo' => 1, 'fecha_inicio' => '2020-01-01', 'motivo' => 'x',
+        $cs = $this->postJson('/api/fh/solicitarCambioSueldo', [
+            'id' => $diana->id, 'sueldo' => 35000, 'compensaciones' => 1500, 'fecha_inicio' => now()->toDateString(), 'motivo' => 'Aumento anual',
+        ])->assertOk()->assertJsonPath('estatus', 'PENDIENTE');
+        $this->assertNull($diana->fresh()->sueldo_contrato); // nada cambia hasta que autoricen
+
+        // Un segundo trámite para la misma persona no
+        $this->postJson('/api/fh/solicitarCambioSueldo', [
+            'id' => $diana->id, 'sueldo' => 1, 'fecha_inicio' => now()->toDateString(), 'motivo' => 'x',
         ])->assertStatus(422);
 
-        $r = $this->getJson("/api/fh/getSueldosColaborador?id={$diana->id}")->assertOk()
-            ->assertJsonPath('puede_cambiar', true);
-        $this->assertEquals(35000, $r->json('vigente'));
-        $historial = $r->json('historial');
-        $this->assertSame('Aumento anual', $historial[0]['motivo']);
-        $this->assertNull($historial[0]['fecha_fin']);
-        $this->assertSame('2026-12-16', $historial[1]['fecha_fin']);
-        $this->assertSame('Edición de datos generales', $historial[1]['motivo']);
-        $this->assertEquals(35000, $diana->fresh()->sueldo_contrato);
+        $r = $this->getJson("/api/fh/getSueldosColaborador?id={$diana->id}")->assertOk()->assertJsonPath('puede_cambiar', true);
+        $this->assertSame('PENDIENTE', $r->json('solicitudes.0.estatus'));
 
-        // Cada quien ve el suyo, pero no lo cambia; los demás sin permiso no lo ven
+        // Laura (Dirección General) lo ve en su bandeja y lo autoriza: se aplica al historial
+        $this->como(1);
+        $pendiente = collect($this->getJson('/api/fh/getMisAutorizacionesPendientes')->assertOk()->json())
+            ->firstWhere('tipo_tramite', 'SUELDO');
+        $this->assertSame('Aumento anual', $pendiente['tramite']['motivo']);
+        $this->putJson('/api/fh/responderAutorizacion', ['id_autorizacion' => $pendiente['id'], 'autoriza' => true])
+            ->assertOk()->assertJsonPath('estatus', 'APLICADA');
+        $this->assertEquals(35000, $diana->fresh()->sueldo_contrato);
+        $this->assertSame(1, HistorialSueldo::where('id_colaborador', $diana->id)->whereNull('fecha_fin')->count());
+
+        // Con fecha futura: autorizado, se aplica hasta su fecha (comando diario)
+        $this->como(6);
+        $futuro = now()->addDays(10)->toDateString();
+        $cs2 = $this->postJson('/api/fh/solicitarCambioSueldo', [
+            'id' => $diana->id, 'sueldo' => 40000, 'fecha_inicio' => $futuro, 'motivo' => 'Promoción',
+        ])->assertOk()->json();
+        $this->como(1);
+        $id = collect($this->getJson('/api/fh/getMisAutorizacionesPendientes')->json())->firstWhere('tipo_tramite', 'SUELDO')['id'];
+        $this->putJson('/api/fh/responderAutorizacion', ['id_autorizacion' => $id, 'autoriza' => true])->assertJsonPath('estatus', 'AUTORIZADA');
+        $this->assertEquals(35000, $diana->fresh()->sueldo_contrato);
+        $this->travelTo(now()->addDays(10));
+        $this->artisan('fh:aplicar-transferencias')->assertSuccessful();
+        $this->assertEquals(40000, $diana->fresh()->sueldo_contrato);
+        $this->travelBack();
+
+        // Rechazo: no cambia nada
+        $this->como(6);
+        $this->postJson('/api/fh/solicitarCambioSueldo', [
+            'id' => $diana->id, 'sueldo' => 99999, 'fecha_inicio' => $futuro, 'motivo' => 'Error',
+        ])->assertOk();
+        $this->como(1);
+        $id = collect($this->getJson('/api/fh/getMisAutorizacionesPendientes')->json())->firstWhere('tipo_tramite', 'SUELDO')['id'];
+        $this->putJson('/api/fh/responderAutorizacion', ['id_autorizacion' => $id, 'autoriza' => false, 'comentario' => 'No procede'])
+            ->assertJsonPath('estatus', 'RECHAZADA');
+        $this->assertEquals(40000, $diana->fresh()->sueldo_contrato);
+
+        // Cada quien ve el suyo pero no lo solicita; otros sin permiso no lo ven
         $this->como(5);
         $this->getJson("/api/fh/getSueldosColaborador?id={$diana->id}")->assertOk()->assertJsonPath('puede_cambiar', false);
-        $this->postJson('/api/fh/cambiarSueldoColaborador', [
-            'id' => $diana->id, 'sueldo' => 99999, 'fecha_inicio' => '2026-12-20', 'motivo' => 'yo',
+        $this->postJson('/api/fh/solicitarCambioSueldo', [
+            'id' => $diana->id, 'sueldo' => 1, 'fecha_inicio' => $futuro, 'motivo' => 'yo',
         ])->assertStatus(403);
         $this->getJson("/api/fh/getSueldosColaborador?id={$this->carlos()->id}")->assertStatus(403);
-        $this->assertSame(2, HistorialSueldo::where('id_colaborador', $diana->id)->count());
     }
 
     public function test_buscar_con_nombre_y_apellidos(): void

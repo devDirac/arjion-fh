@@ -92,6 +92,7 @@ const AutorizacionesPage: React.FC = () => {
                 {a.tipo_tramite === "REQUISICION" && a.tramite && (
                   <DetalleRequisicion r={a.tramite} />
                 )}
+                {a.tipo_tramite === "SUELDO" && a.tramite && <DetalleSueldo s={a.tramite} />}
                 <Divider sx={{ my: 2 }} />
                 <Box display="flex" justifyContent="flex-end" gap={1}>
                   <Button
@@ -181,6 +182,8 @@ const AutorizacionesPage: React.FC = () => {
               ? "Autorizada y aplicada al expediente."
               : t.estatus === "AUTORIZADA" && respuesta?.a.tipo_tramite === "TRANSFERENCIA"
               ? "Autorizada; se aplicará en la fecha efectiva."
+              : t.estatus === "AUTORIZADA" && respuesta?.a.tipo_tramite === "SUELDO"
+              ? "Autorizado; el sueldo cambiará en su fecha de inicio."
               : t.estatus === "AUTORIZADA" && respuesta?.a.tipo_tramite === "REQUISICION"
               ? "Requisición autorizada; pasa a Factor Humano para reclutamiento."
               : t.estatus === "AUTORIZADA"
@@ -238,6 +241,8 @@ const tituloTramite = (a: Autorizacion) => {
       return `${t.tipo?.nombre || "Incidencia"} · ${nombrePersona(t.colaborador)}`;
     case "REQUISICION":
       return `Requisición ${t.folio} · ${t.puesto?.nombre || ""}`;
+    case "SUELDO":
+      return `Cambio de sueldo · ${nombrePersona(t.colaborador)}`;
     default:
       return a.tipo_tramite;
   }
@@ -288,6 +293,44 @@ const DetalleRequisicion: React.FC<{ r: any }> = ({ r }) => {
         onClick={() => navigate(`/requisiciones/${r.id}`)}
       >
         Ver requisición completa
+      </Button>
+    </Box>
+  );
+};
+
+const DetalleSueldo: React.FC<{ s: any }> = ({ s }) => {
+  const navigate = useNavigate();
+  const extras = [
+    ["Compensaciones", s.compensaciones],
+    ["Viáticos", s.viaticos],
+    ["Comp. especial", s.compensacion_especial],
+    ["Prima vacacional", s.prima_vacacional],
+    ["Otros", s.otros],
+  ].filter(([, v]) => Number(v) > 0);
+  return (
+    <Box>
+      <Fila etiqueta="Colaborador">
+        <b>{nombrePersona(s.colaborador)}</b>
+        {s.colaborador?.puesto ? ` · ${s.colaborador.puesto.nombre}` : ""}
+        {s.colaborador?.area ? ` · ${s.colaborador.area.nombre}` : ""}
+      </Fila>
+      <Fila etiqueta="Sueldo">
+        {formatoMoneda(s.sueldo_anterior)} → <b>{formatoMoneda(s.sueldo)}</b>
+      </Fila>
+      {extras.map(([k, v]) => (
+        <Fila key={k} etiqueta={k}>
+          {formatoMoneda(v)}
+        </Fila>
+      ))}
+      <Fila etiqueta="A partir de">{formatoFecha(s.fecha_inicio)}</Fila>
+      <Fila etiqueta="Motivo">{s.motivo}</Fila>
+      <Fila etiqueta="Solicitó">{nombrePersona(s.solicitante)}</Fila>
+      <Button
+        size="small"
+        startIcon={<Icon>open_in_new</Icon>}
+        onClick={() => navigate(`/colaboradores/${s.id_colaborador}?tab=sueldo`)}
+      >
+        Ver expediente
       </Button>
     </Box>
   );

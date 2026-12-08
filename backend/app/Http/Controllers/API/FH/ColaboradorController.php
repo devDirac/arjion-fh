@@ -4,6 +4,8 @@ namespace App\Http\Controllers\API\FH;
 
 use App\Services\FH\AccesoService;
 use App\Services\FH\SueldoService;
+use App\Services\FH\CambioSueldoService;
+use App\Models\FH\CambioSueldo;
 use App\Models\FH\Bitacora;
 use App\Services\FH\BitacoraService;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -239,6 +241,10 @@ class ColaboradorController extends FhController
             }
             return [
                 'vigente' => $c->sueldo_contrato,
+                // Trámites de cambio de sueldo (en curso primero)
+                'solicitudes' => CambioSueldo::where('id_colaborador', $c->id)
+                    ->with(['solicitante:id,nombre,apellido_paterno', 'autorizaciones.respondio:id,nombre,apellido_paterno', 'autorizaciones.rol:id,clave,nombre'])
+                    ->orderByRaw("CASE WHEN estatus IN ('PENDIENTE','AUTORIZADA') THEN 0 ELSE 1 END")->orderByDesc('id')->limit(10)->get(),
                 'puede_cambiar' => $this->permisos->puedeSobre($u, 'colaboradores.editar', $c)
                     && $this->permisos->puedeSobre($u, 'colaboradores.ver_sensibles', $c),
                 'historial' => $sueldos->historial($c),
@@ -246,10 +252,10 @@ class ColaboradorController extends FhController
         }, 'Error al obtener el sueldo.', false);
     }
 
-    /** Cambio de sueldo: cierra el registro vigente y abre uno nuevo desde la fecha indicada. */
-    public function cambiarSueldoColaborador(Request $request, SueldoService $sueldos)
+    /** Solicita un cambio de sueldo; se aplica cuando lo autoriza la Dirección General. */
+    public function solicitarCambioSueldo(Request $request, CambioSueldoService $cambios)
     {
-        return $this->ejecutar(function () use ($request, $sueldos) {
+        return $this->ejecutar(function () use ($request, $cambios) {
             $datos = $this->validar($request, [
                 'id' => 'required|integer',
                 'sueldo' => 'required|numeric|min:0|max:9999999999',
@@ -265,8 +271,19 @@ class ColaboradorController extends FhController
             if (!$this->permisos->puedeSobre($this->usuario(), 'colaboradores.ver_sensibles', $c)) {
                 throw new AuthorizationException('No tienes permiso para cambiar el sueldo de este colaborador.');
             }
-            return $sueldos->cambiar($c, $datos);
-        }, 'Error al cambiar el sueldo.');
+            return $cambios->solicitar($c, $datos, $this->usuario());
+        }, 'Error al solicitar el cambio de sueldo.');
+    }
+
+    public function cancelarCambioSueldo(Request $request, CambioSueldoService $cambios)
+    {
+        return $this->ejecutar(function () use ($request, $cambios) {
+            $datos = $this->validar($request, ['id' => 'required|integer', 'motivo' => 'nullable|string|max:255']);
+            $cs = CambioSueldo::findOrFail($datos['id']);
+            $this->colaborador($cs->id_colaborador, 'colaboradores.editar');
+            $cambios->cancelar($cs, $datos['motivo'] ?? null);
+            return $cs->fresh();
+        }, 'Error al cancelar el cambio de sueldo.');
     }
 
     /**

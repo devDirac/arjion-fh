@@ -154,6 +154,7 @@ class FhCatalogosBaseSeeder extends Seeder
      * - Requisición: la solicita el director; firman el director de la dirección y la Dirección General (como en Arjion).
      * - Incidencia: la registra el director del área (o el jefe, si son vacaciones o Home Office) y la autoriza el
      *   director del área del colaborador (si él la registró, queda autorizada).
+     * - Cambio de sueldo: lo solicita Factor Humano y lo autoriza la Dirección General (08/12/2026).
      */
     private function flujos(): void
     {
@@ -161,6 +162,7 @@ class FhCatalogosBaseSeeder extends Seeder
             'TRANSFERENCIA' => [FlujoAutorizacion::DIRECTOR_DESTINO, FlujoAutorizacion::DIRECTOR_GENERAL],
             'REQUISICION' => [FlujoAutorizacion::DIRECTOR_ORIGEN, FlujoAutorizacion::DIRECTOR_GENERAL],
             'INCIDENCIA' => [FlujoAutorizacion::DIRECTOR_ORIGEN],
+            'SUELDO' => [FlujoAutorizacion::DIRECTOR_GENERAL],
         ];
         $this->ajusteUnaVez('2026-12-01 flujos de incidencias y transferencias', function () {
             $pasos = fn ($tramite) => FlujoAutorizacion::where('tipo_tramite', $tramite)->orderBy('orden')->pluck('tipo_autorizador')->all();

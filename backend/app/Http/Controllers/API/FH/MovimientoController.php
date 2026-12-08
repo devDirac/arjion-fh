@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\API\FH;
 
+use App\Models\FH\CambioSueldo;
+use App\Services\FH\CambioSueldoService;
 use App\Exceptions\ReglaNegocioException;
 use App\Models\FH\AsignacionProyecto;
 use App\Models\FH\Autorizacion;
@@ -157,6 +159,9 @@ class MovimientoController extends FhController
                 Requisicion::TRAMITE => Requisicion::with(['puesto:id,nombre', 'area:id,nombre', 'empresa:id,clave',
                     'solicitante:id,nombre,apellido_paterno'])
                     ->whereIn('id', $ids(Requisicion::TRAMITE))->get()->keyBy('id'),
+                CambioSueldo::TRAMITE => CambioSueldo::with(['colaborador:id,nombre,apellido_paterno,apellido_materno,id_area,id_puesto',
+                    'colaborador.area:id,nombre', 'colaborador.puesto:id,nombre', 'solicitante:id,nombre,apellido_paterno'])
+                    ->whereIn('id', $ids(CambioSueldo::TRAMITE))->get()->keyBy('id'),
             ];
 
             return $pendientes->map(function (Autorizacion $a) use ($tramites) {
@@ -191,6 +196,9 @@ class MovimientoController extends FhController
                     Requisicion::findOrFail($a->id_tramite), $a->id, $u, $autoriza, $comentario,
                     isset($d['sueldo_autorizado']) ? (float) $d['sueldo_autorizado'] : null
                 )->load('autorizaciones'),
+                CambioSueldo::TRAMITE => app(CambioSueldoService::class)->responder(
+                    CambioSueldo::findOrFail($a->id_tramite), $a->id, $u, $autoriza, $comentario
+                ),
                 default => throw new ReglaNegocioException("Tipo de trámite no soportado: {$a->tipo_tramite}"),
             };
         }, 'Error al responder la autorización.');

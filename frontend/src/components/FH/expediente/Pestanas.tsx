@@ -154,7 +154,10 @@ export const PestanaGeneral: React.FC<
           ? { ...f, etiquetaInicial: nombrePersona(c.jefe_inmediato) }
           : f
       )
-      .filter((f) => f.nombre !== "sueldo_contrato" || "sueldo_contrato" in c);
+      // El sueldo de un activo se cambia en la pestaña Sueldo (lo autoriza Dirección General)
+      .filter(
+        (f) => f.nombre !== "sueldo_contrato" || ("sueldo_contrato" in c && c.estatus !== "ACTIVO")
+      );
     // En un borrador, los datos para activar van juntos al inicio (incluido el proyecto principal)
     const paraActivar = esBorrador
       ? [
@@ -834,20 +837,38 @@ const CONCEPTOS_SUELDO: { campo: keyof RegistroSueldo; titulo: string }[] = [
   { campo: "otros", titulo: "Otros" },
 ];
 
-/** Sueldo vigente e historial. Cada cambio cierra el registro vigente y abre uno nuevo. */
+const ESTATUS_SOLICITUD: Record<
+  string,
+  [string, "warning" | "info" | "success" | "error" | "default"]
+> = {
+  PENDIENTE: ["Por autorizar", "warning"],
+  AUTORIZADA: ["Autorizado, se aplica en su fecha", "info"],
+  APLICADA: ["Aplicado", "success"],
+  RECHAZADA: ["Rechazado", "error"],
+  CANCELADA: ["Cancelado", "default"],
+};
+
+/**
+ * Sueldo vigente e historial. Un cambio se solicita aquí y lo autoriza Dirección General; ya autorizado,
+ * se aplica en su fecha de inicio (cierra el registro vigente y abre uno nuevo).
+ */
 export const PestanaSueldo: React.FC<PropsPestana> = ({ c, onCambio }) => {
   const aviso = useAviso();
   const [cambiando, setCambiando] = useState(false);
+  const [cancelando, setCancelando] = useState<any | null>(null);
   const { datos, recargar } = useCarga<{
     vigente: string | null;
     puede_cambiar: boolean;
     historial: RegistroSueldo[];
+    solicitudes: any[];
   }>(() => fh.get("getSueldosColaborador", { id: c.id }), [c.id], {
     vigente: null,
     puede_cambiar: false,
     historial: [],
+    solicitudes: [],
   });
   const actual = datos.historial.find((h) => !h.fecha_fin);
+  const enTramite = datos.solicitudes.find((s) => ["PENDIENTE", "AUTORIZADA"].includes(s.estatus));
   // Solo se muestran las columnas que tienen algún monto
   const columnas = CONCEPTOS_SUELDO.filter(
     (k) => k.campo === "sueldo" || datos.historial.some((h) => Number(h[k.campo]) > 0)
@@ -876,16 +897,38 @@ export const PestanaSueldo: React.FC<PropsPestana> = ({ c, onCambio }) => {
             </Typography>
           )}
         </Box>
-        {datos.puede_cambiar && c.estatus !== "BAJA" && (
+        {datos.puede_cambiar && c.estatus === "ACTIVO" && (
           <Button
             variant="contained"
             startIcon={<Icon>payments</Icon>}
+            disabled={!!enTramite}
             onClick={() => setCambiando(true)}
           >
-            Cambiar sueldo
+            Solicitar cambio de sueldo
           </Button>
         )}
       </Box>
+
+      {enTramite && (
+        <Alert
+          severity={enTramite.estatus === "PENDIENTE" ? "warning" : "info"}
+          sx={{ mb: 2, alignItems: "center" }}
+          action={
+            datos.puede_cambiar && (
+              <Button color="inherit" size="small" onClick={() => setCancelando(enTramite)}>
+                Cancelar
+              </Button>
+            )
+          }
+        >
+          <b>{formatoMoneda(enTramite.sueldo)}</b> a partir del{" "}
+          {formatoFecha(enTramite.fecha_inicio)} ({enTramite.motivo}).{" "}
+          {enTramite.estatus === "PENDIENTE"
+            ? "Espera la autorización de Dirección General; mientras, el sueldo no cambia."
+            : "Ya está autorizado; se aplica en su fecha de inicio."}
+        </Alert>
+      )}
+
       <Typography variant="subtitle2" mb={1}>
         Historial
       </Typography>
@@ -927,17 +970,70 @@ export const PestanaSueldo: React.FC<PropsPestana> = ({ c, onCambio }) => {
           },
         ]}
       />
+
+      {datos.solicitudes.length > 0 && (
+        <>
+          <Typography variant="subtitle2" mt={3} mb={1}>
+            Solicitudes de cambio
+          </Typography>
+          <TablaFH<any>
+            denso
+            filas={datos.solicitudes}
+            columnas={[
+              {
+                campo: "created_at",
+                titulo: "Solicitado",
+                render: (s) => formatoFecha(s.created_at),
+              },
+              {
+                campo: "sueldo",
+                titulo: "Sueldo",
+                alinear: "right",
+                render: (s) => formatoMoneda(s.sueldo),
+              },
+              {
+                campo: "fecha_inicio",
+                titulo: "A partir de",
+                render: (s) => formatoFecha(s.fecha_inicio),
+              },
+              { campo: "motivo", titulo: "Motivo" },
+              {
+                campo: "estatus",
+                titulo: "Estatus",
+                render: (s) => {
+                  const [texto, color] = ESTATUS_SOLICITUD[s.estatus] || [s.estatus, "default"];
+                  return <Chip size="small" label={texto} color={color} />;
+                },
+              },
+              {
+                campo: "autorizaciones",
+                titulo: "Respondió",
+                render: (s) => {
+                  const r = (s.autorizaciones || []).find((a: any) => a.respondio);
+                  return r
+                    ? `${r.respondio.nombre} ${r.respondio.apellido_paterno}${
+                        r.comentario ? ` · ${r.comentario}` : ""
+                      }`
+                    : "—";
+                },
+              },
+            ]}
+          />
+        </>
+      )}
+
       <ModalFormulario
         abierto={cambiando}
-        titulo="Cambiar sueldo"
+        titulo="Solicitar cambio de sueldo"
         ancho="sm"
-        descripcion="El sueldo vigente termina en la fecha en que empieza el nuevo y ambos quedan en el historial. Los montos son mensuales."
+        descripcion="Lo autoriza Dirección General. Ya autorizado, el sueldo vigente termina en la fecha en que empieza el nuevo y ambos quedan en el historial. Los montos son mensuales."
         iniciales={{
           sueldo: actual ? Number(actual.sueldo) : undefined,
           compensaciones: actual ? Number(actual.compensaciones) || undefined : undefined,
           viaticos: actual ? Number(actual.viaticos) || undefined : undefined,
           fecha_inicio: new Date().toISOString().slice(0, 10),
         }}
+        textoGuardar="Enviar a autorización"
         campos={[
           { nombre: "sueldo", etiqueta: "Sueldo", tipo: "numero", requerido: true, ancho: 6 },
           {
@@ -962,10 +1058,30 @@ export const PestanaSueldo: React.FC<PropsPestana> = ({ c, onCambio }) => {
         ]}
         onCerrar={() => setCambiando(false)}
         onGuardar={async (v) => {
-          await fh.post("cambiarSueldoColaborador", { ...v, id: c.id });
-          aviso.exito("Sueldo actualizado.");
+          const r: any = await fh.post("solicitarCambioSueldo", { ...v, id: c.id });
+          aviso.exito(
+            r.estatus === "APLICADA"
+              ? "Sueldo actualizado."
+              : r.estatus === "AUTORIZADA"
+              ? "Autorizado; se aplica en su fecha de inicio."
+              : "Solicitud enviada a Dirección General."
+          );
           recargar();
           onCambio();
+        }}
+      />
+      <Confirmar
+        abierto={!!cancelando}
+        titulo="Cancelar cambio de sueldo"
+        mensaje={`Se cancela la solicitud de ${formatoMoneda(
+          cancelando?.sueldo
+        )} a partir del ${formatoFecha(cancelando?.fecha_inicio)}. El sueldo no cambia.`}
+        peligro
+        onCerrar={() => setCancelando(null)}
+        onConfirmar={async () => {
+          await fh.put("cancelarCambioSueldo", { id: cancelando.id });
+          aviso.exito("Solicitud cancelada.");
+          recargar();
         }}
       />
     </Box>
