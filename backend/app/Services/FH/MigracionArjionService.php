@@ -319,32 +319,40 @@ class MigracionArjionService
             (clone $previos)->delete();
         }
 
-        // Periodos con los mismos montos, seguidos, se juntan en uno
-        $periodos = [];
+        // En Arjion cada registro es un recibo de nómina (FechaInicialPago–FechaFinalPago) con lo pagado en ese
+        // periodo. Los pagos especiales (aguinaldo, utilidades, compensación especial) van con inicio = fin y no
+        // son sueldo. El monto del periodo se pasa a mensual (quincena × 2, semana × 52/12, mes × 1).
+        $recibos = [];
         foreach ($filas as $r) {
             $inicio = $this->fecha($r->fecha_inicio) ?? $this->fecha($r->fecha_captura);
-            if (!$inicio) {
+            $finRecibo = $this->fecha($r->fecha_fin);
+            if (!$inicio || $finRecibo === $inicio || (float) $r->sueldo <= 0) {
                 continue;
             }
+            $factor = $this->factorMensual($inicio, $finRecibo);
             [$compensaciones, $nota] = $this->monto($r->compensaciones);
-            $montos = [
-                'sueldo' => round((float) $r->sueldo, 2),
-                'compensaciones' => $compensaciones,
-                'compensacion_especial' => round((float) $r->compensacion_especial, 2),
-                'prima_vacacional' => round((float) $r->prima_vacacional, 2),
-                'otros' => round((float) $r->otros, 2),
+            $recibos[] = [
+                'montos' => ['sueldo' => round((float) $r->sueldo * $factor, 2), 'compensaciones' => round($compensaciones * $factor, 2)],
+                'nota' => $nota, 'inicio' => $inicio, 'fin' => $finRecibo, 'legacy' => $r->id,
             ];
-            if (array_sum($montos) <= 0) {
-                continue;
-            }
-            $llave = json_encode($montos) . '|' . $nota;
+        }
+        // Un recibo distinto entre dos iguales (A, B, A) suele ser un periodo incompleto (ingreso, incapacidad,
+        // ajuste): no es un cambio de sueldo
+        $recibos = array_values(array_filter($recibos, function ($rec, $i) use ($recibos) {
+            $antes = $recibos[$i - 1]['montos'] ?? null;
+            $despues = $recibos[$i + 1]['montos'] ?? null;
+            return !($antes !== null && $antes === $despues && $rec['montos'] !== $antes);
+        }, ARRAY_FILTER_USE_BOTH));
+
+        // Recibos seguidos con el mismo sueldo y compensación mensual son un solo periodo
+        $periodos = [];
+        foreach ($recibos as $rec) {
             $ultimo = $periodos ? count($periodos) - 1 : null;
-            if ($ultimo !== null && $periodos[$ultimo]['llave'] === $llave) {
-                $periodos[$ultimo]['fin'] = $this->fecha($r->fecha_fin) ?? $periodos[$ultimo]['fin'];
+            if ($ultimo !== null && $periodos[$ultimo]['montos'] === $rec['montos']) {
+                $periodos[$ultimo]['fin'] = $rec['fin'] ?? $periodos[$ultimo]['fin'];
                 continue;
             }
-            $periodos[] = ['llave' => $llave, 'montos' => $montos, 'nota' => $nota, 'inicio' => $inicio,
-                'fin' => $this->fecha($r->fecha_fin), 'legacy' => $r->id];
+            $periodos[] = $rec;
         }
         $n = count($periodos);
         foreach ($periodos as $i => $p) {
@@ -363,6 +371,22 @@ class MigracionArjionService
         if ($n && $u->activo) {
             DB::table('fh_colaboradores')->where('id', $id)->update(['sueldo_contrato' => $periodos[$n - 1]['montos']['sueldo']]);
         }
+    }
+
+    /** Cuántas veces cabe el periodo del recibo en un mes. Sin fecha de fin se asume quincena (así paga la nómina). */
+    private function factorMensual(string $inicio, ?string $fin): float
+    {
+        if (!$fin) {
+            return 2.0;
+        }
+        $dias = (int) round((strtotime($fin) - strtotime($inicio)) / 86400) + 1;
+        return match (true) {
+            $dias >= 26 => 1.0,
+            $dias >= 13 => 2.0,
+            $dias >= 6 && $dias <= 8 => 52 / 12,
+            $dias > 0 => round(30.4 / $dias, 4),
+            default => 2.0,
+        };
     }
 
     /** "$1,500.00" → 1500.0; un texto que no es número se conserva como nota. */

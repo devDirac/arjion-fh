@@ -154,6 +154,14 @@ class MigracionArjionTest extends FhTestCase
             ['id' => 4, 'id_usuario' => 501, 'fecha_inicio' => '2025-04-01', 'fecha_fin' => '2025-04-30', 'sueldo' => 55000, 'compensaciones' => '$2,000.00'],
             ['id' => 5, 'id_usuario' => 501, 'fecha_inicio' => '2025-05-01', 'fecha_fin' => '2025-05-31', 'sueldo' => 55000, 'compensaciones' => '2000'],
             ['id' => 6, 'id_usuario' => 505, 'fecha_inicio' => '2011-01-01', 'fecha_fin' => '2012-03-31', 'sueldo' => 9000, 'compensaciones' => 'vales'],
+            // Pablo: recibos quincenales (se pasan a mensual), una quincena incompleta y un aguinaldo (inicio = fin)
+            ['id' => 7, 'id_usuario' => 502, 'fecha_inicio' => '2025-01-01', 'fecha_fin' => '2025-01-15', 'sueldo' => 10000, 'compensaciones' => '500'],
+            ['id' => 8, 'id_usuario' => 502, 'fecha_inicio' => '2025-01-16', 'fecha_fin' => '2025-01-31', 'sueldo' => 10000, 'compensaciones' => '500'],
+            ['id' => 9, 'id_usuario' => 502, 'fecha_inicio' => '2025-02-01', 'fecha_fin' => '2025-02-15', 'sueldo' => 4000, 'compensaciones' => '500'],
+            ['id' => 10, 'id_usuario' => 502, 'fecha_inicio' => '2025-02-16', 'fecha_fin' => '2025-02-28', 'sueldo' => 10000, 'compensaciones' => '500'],
+            ['id' => 11, 'id_usuario' => 502, 'fecha_inicio' => '2025-03-01', 'fecha_fin' => '2025-03-15', 'sueldo' => 12000, 'compensaciones' => '500'],
+            ['id' => 12, 'id_usuario' => 502, 'fecha_inicio' => '2025-03-16', 'fecha_fin' => '2025-03-31', 'sueldo' => 12000, 'compensaciones' => '500'],
+            ['id' => 13, 'id_usuario' => 502, 'fecha_inicio' => '2025-12-20', 'fecha_fin' => '2025-12-20', 'sueldo' => 50000, 'compensaciones' => ''],
         ]);
         $a->table('direcciones')->insert(['id_direccion' => 1, 'id_usuario' => 501, 'id_colonia' => 500, 'calle' => 'Insurgentes', 'numero' => '10',
             'nss' => '123-45-67890-1', 'id_escolaridad' => 501, 'titulado' => 1, 'tipo_sangre' => 'o +', 'nombre_contacto' => 'Luis Gómez']);
@@ -196,6 +204,14 @@ class MigracionArjionTest extends FhTestCase
         $bajaSueldo = DB::table('fh_historial_sueldos')->where('id_colaborador', Colaborador::where('legacy_id_usuario', 505)->value('id'))->first();
         $this->assertSame('2012-03-31', $bajaSueldo->fecha_fin);
         $this->assertStringContainsString('vales', $bajaSueldo->motivo);
+
+        // Quincenas: mensual = quincena × 2; la quincena incompleta y el aguinaldo no cuentan como cambio
+        $pablo = Colaborador::where('legacy_id_usuario', 502)->first();
+        $sueldosPablo = DB::table('fh_historial_sueldos')->where('id_colaborador', $pablo->id)->orderBy('fecha_inicio')->get();
+        $this->assertCount(2, $sueldosPablo);
+        $this->assertEquals([20000, 1000, '2025-01-01', '2025-03-01'], [$sueldosPablo[0]->sueldo, $sueldosPablo[0]->compensaciones, $sueldosPablo[0]->fecha_inicio, $sueldosPablo[0]->fecha_fin]);
+        $this->assertEquals([24000, null], [$sueldosPablo[1]->sueldo, $sueldosPablo[1]->fecha_fin]);
+        $this->assertEquals(24000, $pablo->sueldo_contrato);
 
         $pablo = Colaborador::where('legacy_id_usuario', 502)->firstOrFail();
         $this->assertSame(['De los Santos', 'Ruiz'], [$pablo->apellido_paterno, $pablo->apellido_materno]);
