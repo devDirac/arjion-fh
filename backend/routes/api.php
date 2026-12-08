@@ -47,6 +47,8 @@ Route::prefix('fh')->group(function () {
         Route::get('getSubordinados', [ColaboradorController::class, 'getSubordinados'])->middleware('fh.permiso:colaboradores.ver');
         Route::get('getCadenaMando', [ColaboradorController::class, 'getCadenaMando'])->middleware('fh.permiso:colaboradores.ver');
         Route::get('getOrganigrama', [ColaboradorController::class, 'getOrganigrama'])->middleware('fh.permiso:organigrama.ver');
+        Route::get('getSueldosColaborador', [ColaboradorController::class, 'getSueldosColaborador']);
+        Route::post('cambiarSueldoColaborador', [ColaboradorController::class, 'cambiarSueldoColaborador'])->middleware('fh.permiso:colaboradores.editar');
         Route::get('getBitacoraColaborador', [ColaboradorController::class, 'getBitacoraColaborador'])->middleware('fh.permiso:bitacora.ver');
         Route::get('buscarCodigoPostal', [ColaboradorController::class, 'buscarCodigoPostal']);
         Route::get('buscarColaboradores', [ColaboradorController::class, 'buscarColaboradores']);

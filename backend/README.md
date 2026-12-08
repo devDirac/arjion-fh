@@ -10,7 +10,7 @@ cp .env.example .env          # configurar DB_*, DB_*_ARJION y KEY_SECRET
 php artisan key:generate
 php artisan migrate
 php artisan db:seed           # permisos, roles, flujos y catálogos base (en local agrega datos demo)
-php artisan test              # 60 pruebas de los flujos principales
+php artisan test              # 63 pruebas de los flujos principales
 ```
 
 Cron del servidor (aplica transferencias autorizadas en su fecha efectiva):
@@ -76,14 +76,16 @@ app/
     ExcelColaboradoresService exportación, plantilla e importación (PhpSpreadsheet)
     CorreoMasivoService      envío masivo con variables, adjuntos y estatus por destinatario
     AccesoService            usuario y contraseña: generar temporal, validar con límite de intentos, cambiar
-    MigracionArjionService   migración de catálogos y usuarios desde db_dirac (comando fh:migrar-arjion)
+    MigracionArjionService   migración de catálogos, usuarios y sueldos desde db_dirac (comando fh:migrar-arjion)
+    SueldoService            sueldo vigente e historial: cada cambio cierra el registro vigente y abre otro
     PermisoService           roles con alcance PROPIO / EQUIPO / AREA / DIRECCION / EMPRESA / TODO
     BitacoraService          registro de cada movimiento (quién, cuándo, antes y después)
-database/migrations/         15 migraciones fh_* (3 del 25/11: autorización por rol e incidencias, requisiciones, correos; 1 del 01/12: porcentaje de transferencia, lugar de trabajo, permiso incidencias.equipo; 1 del 02/12: contraseña y último acceso; 1 del 07/12: contraseña de Arjion)
+database/migrations/         16 migraciones fh_* (3 del 25/11: autorización por rol e incidencias, requisiciones, correos; 1 del 01/12: porcentaje de transferencia, lugar de trabajo, permiso incidencias.equipo; 1 del 02/12: contraseña y último acceso; 1 del 07/12: contraseña de Arjion; 1 del 08/12: conceptos del historial de sueldos)
 database/seeders/            FhCatalogosBaseSeeder (producción) y FhDemoSeeder (solo local/pruebas)
 tests/Feature/FH/            pruebas de sesión, permisos, colaboradores, movimientos, expediente,
                              revisión de roles (RevisionRolesTest), requisición/Excel/foto/correos (PendientesModuloTest)
-                             acceso con contraseña y borradores (AccesoTest) y migración desde Arjion (MigracionArjionTest)
+                             acceso con contraseña y borradores (AccesoTest), migración desde Arjion (MigracionArjionTest)
+                             y sueldos, búsqueda y cadena de mando (SueldosYAlcanceTest)
 resources/views/fh/pdf/      formatos PDF: requisición (SC-FO-DAF-02), notificación de alta (SC-FO-DAF-03), solicitud de empleo
 ```
 
@@ -96,6 +98,8 @@ resources/views/fh/pdf/      formatos PDF: requisición (SC-FO-DAF-02), notifica
 | Un colaborador activo cambia de área solo por transferencia | `ColaboradorService::actualizar` |
 | La baja exige reasignar subordinados, cierra asignaciones y sesiones; no borra nada | `ColaboradorService::darDeBaja` |
 | Proyecto principal + adicionales = 100%; el principal absorbe la diferencia | `AsignacionService` |
+| Alcance: además de su empresa, dirección o área, cada quien alcanza a toda su cadena de mando (gente a su cargo directa e indirecta) aunque esté registrada en otra área; un director también alcanza las direcciones que dirige | `PermisoService` |
+| Sueldo: cada cambio (pestaña Sueldo, edición de datos o transferencia autorizada) cierra el registro vigente y abre otro; lo ve quien tiene `colaboradores.ver_sensibles` sobre la persona (y cada quien el suyo) y lo cambia quien además tiene `colaboradores.editar` | `SueldoService` |
 | Transferencia: la solicita el director; autorizan el director de la dirección que recibe (si es el mismo, se autoriza solo) y la Dirección General; no se aplica hasta la última firma. Con `porcentaje` < 100 reparte el tiempo: agrega una asignación adicional y el proyecto principal conserva el resto | flujo `TRANSFERENCIA` (configurable) |
 | Autorizaciones con suplente por delegación temporal | `fh_delegaciones` |
 | Sueldo, NSS, CURP, RFC y datos médicos solo con `colaboradores.ver_sensibles` | `ColaboradorController` |
@@ -116,7 +120,7 @@ resources/views/fh/pdf/      formatos PDF: requisición (SC-FO-DAF-02), notifica
 | --- | --- |
 | Sesión | `POST iniciarSesion` (Arjion), `POST iniciarSesionUsuario`, `GET getSesion`, `PUT cambiarMiPassword`, `POST cerrarSesion` |
 | Catálogos | `GET getCatalogo/{c}`, `POST createCatalogo/{c}`, `PUT editarCatalogo/{c}`, `PUT activarCatalogo/{c}`, `PUT desactivarCatalogo/{c}` — `{c}`: empresas, direcciones, empresa-direccion, areas, niveles-jerarquicos, puestos, proyectos, ubicaciones, transportes, escolaridades, certificaciones, tipos-documento, vacunas, tipos-incidencia, motivos-baja |
-| Colaboradores | `GET getColaboradores`, `GET getColaboradorPorId`, `POST createColaborador`, `PUT editarColaborador`, `PUT activarColaborador` (trae `acceso_nuevo`), `POST generarAccesoColaborador`, `PUT bajaColaborador`, `GET getAvanceExpediente`, `GET getSubordinados`, `GET getCadenaMando`, `GET getOrganigrama`, `GET getBitacoraColaborador`, `GET buscarCodigoPostal`, `GET buscarColaboradores` (directorio para selectores) |
+| Colaboradores | `GET getColaboradores`, `GET getColaboradorPorId`, `POST createColaborador`, `PUT editarColaborador`, `PUT activarColaborador` (trae `acceso_nuevo`), `POST generarAccesoColaborador`, `PUT bajaColaborador`, `GET getAvanceExpediente`, `GET getSubordinados`, `GET getCadenaMando`, `GET getOrganigrama`, `GET getSueldosColaborador`, `POST cambiarSueldoColaborador`, `GET getBitacoraColaborador`, `GET buscarCodigoPostal`, `GET buscarColaboradores` (directorio para selectores) |
 | Documentos | `GET getDocumentosColaborador`, `POST subirDocumento`, `PUT marcarDocumento`, `PUT validarDocumento`, `GET descargarDocumento`, `GET getDocumentosPorVencer` |
 | Expediente | `GET getExpedienteSeccion/{s}`, `POST createExpedienteSeccion/{s}`, `POST editarExpedienteSeccion/{s}`, `DELETE eliminarExpedienteSeccion/{s}`, `GET descargarArchivoExpediente/{s}` — `{s}`: educacion, experiencia, certificaciones, idiomas, cursos, vacunas |
 | Horarios | `GET getHorarios`, `POST createHorario`, `PUT editarHorario`, `PUT asignarHorarioColaborador` |
@@ -202,6 +206,7 @@ Qué se migra y cómo:
 | `id_director_area` | director de cada empresa–dirección | El más frecuente entre su personal activo |
 | — | roles | Colaborador a todo activo; Director a cada director; Director General a quien dirige la "Dirección General"; Jefe a quien tiene gente a su cargo o era nivel A. **Factor Humano (ADMIN_FH) se asigna a mano**: el primero con `php artisan fh:asignar-rol <usuario o correo> ADMIN_FH`; los demás, desde Roles, permisos y flujos |
 | `usuario_proyecto` | proyecto principal (100%) | Desde la fecha de ingreso |
+| `dcmx_historico_sueldo` | `fh_historial_sueldos` + sueldo vigente | Arjion guarda un registro por periodo aunque no cambie; los periodos seguidos con los mismos montos se juntan. Compensaciones escritas como texto quedan en el motivo. El último periodo de un activo queda vigente. Si alguien ya tiene cambios de sueldo hechos en el sistema nuevo, su historial no se toca |
 | `contrasenia` (MD5) | `password_legacy` | Cada quien entra con su usuario (o correo) y su contraseña de Arjion; al primer ingreso se guarda con bcrypt y se borra la anterior |
 
 Correo, usuario, CURP y número de control deben ser únicos: si en Arjion se repiten, se queda con el dato el registro
@@ -209,7 +214,7 @@ activo más antiguo (o, entre bajas, la más reciente) y a los demás se les dej
 
 ## Pendiente (siguientes fases)
 
-- Migración del resto de Arjion: historial de sueldos (`dcmx_historico_sueldo`), documentos (`usuarios_archivos` y sus
+- Migración del resto de Arjion: documentos (`usuarios_archivos` y sus
   archivos), fotos, incidencias (`gfh_*`), vacunas, cursos, CV, horarios, trayectoria de proyectos y requisiciones
   (`fh_req_personal`, candidatos).
 - Integración y despliegue: enlace desde el menú de Arjion, cron de transferencias, worker de cola, `KEY_SECRET` real, CORS de producción.

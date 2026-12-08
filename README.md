@@ -39,7 +39,7 @@ y quita el `;` de `extension=gd`, `extension=zip` y `extension=fileinfo`. Se usa
 
 | Tarea | Para qué |
 | --- | --- |
-| `API: pruebas` | 60 pruebas de la API (`Ctrl+Shift+P › Ejecutar tarea de prueba`) |
+| `API: pruebas` | 63 pruebas de la API (`Ctrl+Shift+P › Ejecutar tarea de prueba`) |
 | `Front: revisar tipos (TypeScript)` | Errores de tipos en el panel de problemas |
 | `Front: formatear (Prettier)` | Formato que exige el build |
 | `Front: build de producción` | Genera `frontend/build` |
@@ -61,7 +61,7 @@ php artisan fh:migrar-arjion
 ```
 
 En VS Code son las tareas `5. Arjion: base limpia`, `6. Arjion: ensayo de migración` y `7. Arjion: migrar catálogos y usuarios`.
-Migra catálogos y usuarios (con sus contraseñas de Arjion). El primer administrador de Factor Humano se da con
+Migra catálogos, usuarios (con sus contraseñas de Arjion) e historial de sueldos. El primer administrador de Factor Humano se da con
 `php artisan fh:asignar-rol <usuario o correo> ADMIN_FH`. Detalles en
 [`backend/README.md` › Migración desde Arjion](backend/README.md#migración-desde-arjion-catálogos-y-usuarios).
 

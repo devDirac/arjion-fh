@@ -183,18 +183,23 @@ class Colaborador extends Authenticatable
         return $q->where('estatus', self::ACTIVO);
     }
 
+    /**
+     * Búsqueda libre: cada palabra debe aparecer en el nombre, algún apellido, número de control, correo o usuario.
+     * Así "Edith Retana" o "Sandra Ruiz Osio" encuentran a la persona aunque cada parte esté en otro campo.
+     */
     public function scopeBuscar(Builder $q, ?string $texto): Builder
     {
-        if (!$texto) {
-            return $q;
+        $palabras = preg_split('/\s+/u', trim((string) $texto), -1, PREG_SPLIT_NO_EMPTY);
+        foreach (array_slice($palabras, 0, 6) as $p) {
+            $q->where(function ($w) use ($p) {
+                $w->where('nombre', 'like', "%{$p}%")
+                    ->orWhere('apellido_paterno', 'like', "%{$p}%")
+                    ->orWhere('apellido_materno', 'like', "%{$p}%")
+                    ->orWhere('no_control', 'like', "%{$p}%")
+                    ->orWhere('correo', 'like', "%{$p}%")
+                    ->orWhere('usuario', 'like', "%{$p}%");
+            });
         }
-        return $q->where(function ($w) use ($texto) {
-            $w->where('nombre', 'like', "%{$texto}%")
-                ->orWhere('apellido_paterno', 'like', "%{$texto}%")
-                ->orWhere('apellido_materno', 'like', "%{$texto}%")
-                ->orWhere('no_control', 'like', "%{$texto}%")
-                ->orWhere('correo', 'like', "%{$texto}%")
-                ->orWhere('usuario', 'like', "%{$texto}%");
-        });
+        return $q;
     }
 }

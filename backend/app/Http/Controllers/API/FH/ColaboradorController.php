@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\API\FH;
 
 use App\Services\FH\AccesoService;
+use App\Services\FH\SueldoService;
 use App\Models\FH\Bitacora;
 use App\Services\FH\BitacoraService;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -224,6 +225,48 @@ class ColaboradorController extends FhController
             return Bitacora::with('usuario:id,nombre,apellido_paterno')
                 ->where('id_colaborador', $c->id)->orderByDesc('id')->paginate(50);
         }, 'Error al obtener la bitácora.', false);
+    }
+
+    /** Sueldo vigente e historial: quien ve los datos sensibles de la persona (y cada quien el suyo). */
+    public function getSueldosColaborador(Request $request, SueldoService $sueldos)
+    {
+        return $this->ejecutar(function () use ($request, $sueldos) {
+            $id = $this->validar($request, ['id' => 'required|integer'])['id'];
+            $c = Colaborador::findOrFail($id);
+            $u = $this->usuario();
+            if ($c->id !== $u->id && !$this->permisos->puedeSobre($u, 'colaboradores.ver_sensibles', $c)) {
+                throw new AuthorizationException('No tienes permiso para ver el sueldo de este colaborador.');
+            }
+            return [
+                'vigente' => $c->sueldo_contrato,
+                'puede_cambiar' => $this->permisos->puedeSobre($u, 'colaboradores.editar', $c)
+                    && $this->permisos->puedeSobre($u, 'colaboradores.ver_sensibles', $c),
+                'historial' => $sueldos->historial($c),
+            ];
+        }, 'Error al obtener el sueldo.', false);
+    }
+
+    /** Cambio de sueldo: cierra el registro vigente y abre uno nuevo desde la fecha indicada. */
+    public function cambiarSueldoColaborador(Request $request, SueldoService $sueldos)
+    {
+        return $this->ejecutar(function () use ($request, $sueldos) {
+            $datos = $this->validar($request, [
+                'id' => 'required|integer',
+                'sueldo' => 'required|numeric|min:0|max:9999999999',
+                'compensaciones' => 'nullable|numeric|min:0',
+                'viaticos' => 'nullable|numeric|min:0',
+                'compensacion_especial' => 'nullable|numeric|min:0',
+                'prima_vacacional' => 'nullable|numeric|min:0',
+                'otros' => 'nullable|numeric|min:0',
+                'fecha_inicio' => 'required|date',
+                'motivo' => 'required|string|max:255',
+            ]);
+            $c = $this->colaborador($datos['id'], 'colaboradores.editar');
+            if (!$this->permisos->puedeSobre($this->usuario(), 'colaboradores.ver_sensibles', $c)) {
+                throw new AuthorizationException('No tienes permiso para cambiar el sueldo de este colaborador.');
+            }
+            return $sueldos->cambiar($c, $datos);
+        }, 'Error al cambiar el sueldo.');
     }
 
     /**

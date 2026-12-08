@@ -149,10 +149,31 @@ class ColaboradorService
                 $campos['id_empresa'] = $this->empresaDeArea($campos['id_area']);
             }
 
+            // El sueldo de un activo cambia con historial (SueldoService); en un borrador se corrige directo
+            $sueldoNuevo = null;
+            if (array_key_exists('sueldo_contrato', $campos)) {
+                $sueldo = $campos['sueldo_contrato'];
+                $cambia = (string) ($sueldo === null ? '' : (float) $sueldo) !== (string) ($c->sueldo_contrato === null ? '' : (float) $c->sueldo_contrato);
+                if ($cambia) {
+                    $sueldoNuevo = ['valor' => $sueldo];
+                }
+                unset($campos['sueldo_contrato']);
+            }
+
             $c->fill($campos);
             $c->updated_by = auth()->id();
             $c->save();
             BitacoraService::cambios($c, 'Edición de datos del colaborador', $c->id);
+
+            if ($sueldoNuevo) {
+                $sueldos = app(SueldoService::class);
+                if ($c->estatus === Colaborador::ACTIVO && $sueldoNuevo['valor'] !== null && $sueldoNuevo['valor'] !== '') {
+                    $sueldos->cambiar($c, ['sueldo' => $sueldoNuevo['valor'], 'motivo' => 'Edición de datos generales']);
+                } elseif ($c->estatus === Colaborador::BORRADOR) {
+                    $c->forceFill(['sueldo_contrato' => $sueldoNuevo['valor'] === '' ? null : $sueldoNuevo['valor']])->save();
+                    $sueldos->ajustarBorrador($c, $sueldoNuevo['valor']);
+                }
+            }
 
             if (array_key_exists('id_jefe_inmediato', $datos)) {
                 $this->jerarquia->cambiarJefe($c, $datos['id_jefe_inmediato'] ? (int) $datos['id_jefe_inmediato'] : null);

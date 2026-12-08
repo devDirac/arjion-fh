@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   Alert,
@@ -71,6 +71,14 @@ const ColaboradoresPage: React.FC = () => {
     setFiltros((f) => ({ ...f, [campo]: valor }));
     setPagina(1);
   };
+
+  // Busca mientras se escribe (medio segundo después de la última tecla)
+  useEffect(() => {
+    if (texto.trim() === (filtros.search || "")) return;
+    const t = setTimeout(() => filtrar("search", texto.trim()), 500);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [texto]);
 
   return (
     <PaginaFH

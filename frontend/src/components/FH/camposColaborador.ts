@@ -75,7 +75,13 @@ export const camposLaborales: CampoFH[] = [
     ancho: 3,
   },
   { nombre: "rfid", etiqueta: "RFID", ancho: 4 },
-  { nombre: "sueldo_contrato", etiqueta: "Sueldo de contrato (mensual)", tipo: "numero", ancho: 4 },
+  {
+    nombre: "sueldo_contrato",
+    etiqueta: "Sueldo de contrato (mensual)",
+    tipo: "numero",
+    ancho: 4,
+    ayuda: "Si lo cambias queda en el historial; para indicar fecha y motivo usa la pestaña Sueldo",
+  },
 ];
 
 export const camposEscolaridad: CampoFH[] = [

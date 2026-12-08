@@ -269,6 +269,111 @@ class MigracionArjionService
         $this->directores($usuarios, $areaDe, $areasLegadas);
         $this->roles($usuarios);
         $this->asignaciones($usuarios, $proyectoDe);
+        $this->sueldos($usuarios);
+    }
+
+    /**
+     * Historial de sueldos (dcmx_historico_sueldo). Arjion guarda un registro por periodo aunque no cambie
+     * nada; aquí se juntan los periodos seguidos con los mismos montos, para que el historial muestre cambios.
+     * El sueldo vigente de un activo es el de su último periodo.
+     */
+    private function sueldos(Collection $usuarios): void
+    {
+        $this->conteo['historial de sueldos'] ??= [0, 0, 0, 0];
+        $estatus = $usuarios->keyBy('id_usuario');
+        $tabla = $this->arjion->table('dcmx_historico_sueldo')
+            ->orderBy('id_usuario')->orderByRaw('COALESCE(fecha_inicio, fecha_captura)')->orderBy('id');
+        $actual = null;
+        $filas = [];
+        $procesar = function () use (&$actual, &$filas, $estatus) {
+            if ($actual !== null && $filas) {
+                $this->sueldosDe($actual, $filas, $estatus->get($actual));
+            }
+            $filas = [];
+        };
+        foreach ($tabla->lazy(2000) as $r) {
+            if ($r->id_usuario !== $actual) {
+                $procesar();
+                $actual = $r->id_usuario;
+            }
+            $filas[] = $r;
+        }
+        $procesar();
+    }
+
+    private function sueldosDe($idUsuario, array $filas, ?object $u): void
+    {
+        $id = $this->mapa['colaboradores'][$idUsuario] ?? null;
+        if (!$id || !$u) {
+            return;
+        }
+        $previos = DB::table('fh_historial_sueldos')->where('id_colaborador', $id);
+        if ((clone $previos)->whereNull('legacy_id')->exists()) {
+            $this->aviso('sueldos', $idUsuario, 'Ya tiene cambios de sueldo hechos en el sistema nuevo: no se tocó su historial.', $u->activo ? 'ACTIVO' : 'BAJA');
+            return;
+        }
+        if ((clone $previos)->exists()) {
+            if ($this->soloNuevos) {
+                return;
+            }
+            (clone $previos)->delete();
+        }
+
+        // Periodos con los mismos montos, seguidos, se juntan en uno
+        $periodos = [];
+        foreach ($filas as $r) {
+            $inicio = $this->fecha($r->fecha_inicio) ?? $this->fecha($r->fecha_captura);
+            if (!$inicio) {
+                continue;
+            }
+            [$compensaciones, $nota] = $this->monto($r->compensaciones);
+            $montos = [
+                'sueldo' => round((float) $r->sueldo, 2),
+                'compensaciones' => $compensaciones,
+                'compensacion_especial' => round((float) $r->compensacion_especial, 2),
+                'prima_vacacional' => round((float) $r->prima_vacacional, 2),
+                'otros' => round((float) $r->otros, 2),
+            ];
+            if (array_sum($montos) <= 0) {
+                continue;
+            }
+            $llave = json_encode($montos) . '|' . $nota;
+            $ultimo = $periodos ? count($periodos) - 1 : null;
+            if ($ultimo !== null && $periodos[$ultimo]['llave'] === $llave) {
+                $periodos[$ultimo]['fin'] = $this->fecha($r->fecha_fin) ?? $periodos[$ultimo]['fin'];
+                continue;
+            }
+            $periodos[] = ['llave' => $llave, 'montos' => $montos, 'nota' => $nota, 'inicio' => $inicio,
+                'fin' => $this->fecha($r->fecha_fin), 'legacy' => $r->id];
+        }
+        $n = count($periodos);
+        foreach ($periodos as $i => $p) {
+            $fin = $i < $n - 1 ? $periodos[$i + 1]['inicio'] : ($u->activo ? null : ($p['fin'] ?? $this->fecha($u->fecha_baja)));
+            DB::table('fh_historial_sueldos')->insert($p['montos'] + [
+                'id_colaborador' => $id,
+                'viaticos' => 0,
+                'fecha_inicio' => $p['inicio'],
+                'fecha_fin' => $fin,
+                'motivo' => 'Migrado de Arjion' . ($p['nota'] ? " · Compensaciones: {$p['nota']}" : ''),
+                'legacy_id' => $p['legacy'],
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+            $this->conteo['historial de sueldos'][0]++;
+        }
+        if ($n && $u->activo) {
+            DB::table('fh_colaboradores')->where('id', $id)->update(['sueldo_contrato' => $periodos[$n - 1]['montos']['sueldo']]);
+        }
+    }
+
+    /** "$1,500.00" → 1500.0; un texto que no es número se conserva como nota. */
+    private function monto($v): array
+    {
+        $t = trim((string) $v);
+        if ($t === '') {
+            return [0.0, null];
+        }
+        $limpio = str_replace(['$', ',', ' '], '', $t);
+        return is_numeric($limpio) ? [round((float) $limpio, 2), null] : [0.0, Str::substr($t, 0, 150)];
     }
 
     private function datosColaborador(object $u, ?object $d, ?object $ua, Collection $areas, ?object $up): ?array

@@ -80,6 +80,19 @@ class MigracionArjionTest extends FhTestCase
                 $t->integer($col);
             });
         }
+        $s->create('dcmx_historico_sueldo', function (Blueprint $t) {
+            $t->integer('id')->primary();
+            $t->integer('id_usuario');
+            $t->date('fecha_inicio')->nullable();
+            $t->date('fecha_fin')->nullable();
+            $t->date('fecha_captura')->nullable();
+            $t->decimal('sueldo', 11, 2)->default(0);
+            $t->text('compensaciones')->nullable();
+            $t->integer('id_empresa')->nullable();
+            $t->decimal('compensacion_especial', 11, 2)->default(0);
+            $t->decimal('prima_vacacional', 11, 2)->default(0);
+            $t->decimal('otros', 11, 0)->default(0);
+        });
         $s->create('direccion_colonias', fn (Blueprint $t) => [$t->integer('id_paqueteria_colonia'), $t->text('nombre'), $t->integer('ciudad'), $t->integer('cp')]);
         $s->create('direccion_ciudades', fn (Blueprint $t) => [$t->integer('id_paqueteria_ciudad'), $t->text('nombre'), $t->integer('estado')]);
         $s->create('direccion_estados', fn (Blueprint $t) => [$t->integer('id_paqueteria_estado'), $t->text('nombre')]);
@@ -133,6 +146,15 @@ class MigracionArjionTest extends FhTestCase
         ]);
         $a->table('usuario_perfil_dirac')->insert([['id_usuario' => 501, 'id_perfil_dirac' => 501], ['id_usuario' => 502, 'id_perfil_dirac' => 502]]);
         $a->table('usuario_proyecto')->insert([['id_usuario' => 501, 'id_proyecto' => 501], ['id_usuario' => 502, 'id_proyecto' => 501]]);
+        // Rosa: tres meses igual (se juntan), luego aumento y compensación; la baja Pablo (505) cierra su último periodo
+        $a->table('dcmx_historico_sueldo')->insert([
+            ['id' => 1, 'id_usuario' => 501, 'fecha_inicio' => '2025-01-01', 'fecha_fin' => '2025-01-31', 'sueldo' => 50000, 'compensaciones' => ''],
+            ['id' => 2, 'id_usuario' => 501, 'fecha_inicio' => '2025-02-01', 'fecha_fin' => '2025-02-28', 'sueldo' => 50000, 'compensaciones' => ''],
+            ['id' => 3, 'id_usuario' => 501, 'fecha_inicio' => '2025-03-01', 'fecha_fin' => '2025-03-31', 'sueldo' => 50000, 'compensaciones' => ''],
+            ['id' => 4, 'id_usuario' => 501, 'fecha_inicio' => '2025-04-01', 'fecha_fin' => '2025-04-30', 'sueldo' => 55000, 'compensaciones' => '$2,000.00'],
+            ['id' => 5, 'id_usuario' => 501, 'fecha_inicio' => '2025-05-01', 'fecha_fin' => '2025-05-31', 'sueldo' => 55000, 'compensaciones' => '2000'],
+            ['id' => 6, 'id_usuario' => 505, 'fecha_inicio' => '2011-01-01', 'fecha_fin' => '2012-03-31', 'sueldo' => 9000, 'compensaciones' => 'vales'],
+        ]);
         $a->table('direcciones')->insert(['id_direccion' => 1, 'id_usuario' => 501, 'id_colonia' => 500, 'calle' => 'Insurgentes', 'numero' => '10',
             'nss' => '123-45-67890-1', 'id_escolaridad' => 501, 'titulado' => 1, 'tipo_sangre' => 'o +', 'nombre_contacto' => 'Luis Gómez']);
     }
@@ -164,6 +186,17 @@ class MigracionArjionTest extends FhTestCase
         $this->assertSame('Benito Juárez', $rosa->domicilio->municipio);
         $this->assertSame('TORRE', $rosa->asignacionesVigentes()->first()->proyecto->clave);
 
+        // Historial de sueldos: periodos iguales juntos; el vigente queda abierto y es su sueldo actual
+        $historial = DB::table('fh_historial_sueldos')->where('id_colaborador', $rosa->id)->orderBy('fecha_inicio')->get();
+        $this->assertCount(2, $historial);
+        $this->assertSame(['2025-01-01', '2025-04-01'], [$historial[0]->fecha_inicio, $historial[0]->fecha_fin]);
+        $this->assertNull($historial[1]->fecha_fin);
+        $this->assertEquals([55000, 2000], [$historial[1]->sueldo, $historial[1]->compensaciones]);
+        $this->assertEquals(55000, $rosa->sueldo_contrato);
+        $bajaSueldo = DB::table('fh_historial_sueldos')->where('id_colaborador', Colaborador::where('legacy_id_usuario', 505)->value('id'))->first();
+        $this->assertSame('2012-03-31', $bajaSueldo->fecha_fin);
+        $this->assertStringContainsString('vales', $bajaSueldo->motivo);
+
         $pablo = Colaborador::where('legacy_id_usuario', 502)->firstOrFail();
         $this->assertSame(['De los Santos', 'Ruiz'], [$pablo->apellido_paterno, $pablo->apellido_materno]);
         $this->assertSame($rosa->id, $pablo->id_jefe_inmediato);
@@ -192,10 +225,10 @@ class MigracionArjionTest extends FhTestCase
         $this->assertNull(Colaborador::where('legacy_id_usuario', 501)->first());
 
         $this->migrar();
-        $antes = [Colaborador::count(), DB::table('fh_cat_areas')->count(), DB::table('fh_colaborador_rol')->count(), DB::table('fh_asignaciones_proyecto')->count()];
+        $antes = [Colaborador::count(), DB::table('fh_cat_areas')->count(), DB::table('fh_colaborador_rol')->count(), DB::table('fh_asignaciones_proyecto')->count(), DB::table('fh_historial_sueldos')->count()];
         DB::connection('arjion_prueba')->table('usuarios_dirac')->where('id_usuario', 502)->update(['telefono' => '5550001111']);
         $this->migrar();
-        $despues = [Colaborador::count(), DB::table('fh_cat_areas')->count(), DB::table('fh_colaborador_rol')->count(), DB::table('fh_asignaciones_proyecto')->count()];
+        $despues = [Colaborador::count(), DB::table('fh_cat_areas')->count(), DB::table('fh_colaborador_rol')->count(), DB::table('fh_asignaciones_proyecto')->count(), DB::table('fh_historial_sueldos')->count()];
         $this->assertSame($antes, $despues);
         $this->assertSame('5550001111', Colaborador::where('legacy_id_usuario', 502)->value('telefono'));
 

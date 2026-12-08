@@ -196,18 +196,13 @@ class TransferenciaService
                 $this->asignaciones->asignarPrincipal($c, $t->id_proyecto_destino, $fecha, $t->id);
             }
             if ($t->sueldo_destino !== null) {
-                HistorialSueldo::where('id_colaborador', $c->id)->whereNull('fecha_fin')->update(['fecha_fin' => $fecha]);
-                HistorialSueldo::create([
-                    'id_colaborador' => $c->id,
+                app(SueldoService::class)->cambiar($c, array_filter([
                     'sueldo' => $t->sueldo_destino,
-                    'compensaciones' => $t->compensaciones_destino ?? 0,
-                    'viaticos' => $t->viaticos_destino ?? 0,
+                    'compensaciones' => $t->compensaciones_destino,
+                    'viaticos' => $t->viaticos_destino,
                     'fecha_inicio' => $fecha,
                     'motivo' => "Transferencia #{$t->id}",
-                    'id_transferencia' => $t->id,
-                    'registrado_por' => auth()->id(),
-                ]);
-                $c->update(['sueldo_contrato' => $t->sueldo_destino]);
+                ], fn ($v) => $v !== null), $t->id, false);
             }
 
             $t->update(['estatus' => Transferencia::APLICADA, 'aplicada_at' => now()]);

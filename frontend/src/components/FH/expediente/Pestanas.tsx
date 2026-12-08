@@ -808,6 +808,170 @@ export const PestanaProyectos: React.FC<PropsPestana> = ({ c, editable, onCambio
   );
 };
 
+/* ------------------------------------------------------------------ Sueldo */
+
+interface RegistroSueldo {
+  id: number;
+  sueldo: string;
+  compensaciones: string;
+  viaticos: string;
+  compensacion_especial: string;
+  prima_vacacional: string;
+  otros: string;
+  fecha_inicio: string;
+  fecha_fin: string | null;
+  motivo: string | null;
+  id_transferencia: number | null;
+  registrado_por?: { nombre: string; apellido_paterno: string } | null;
+}
+
+const CONCEPTOS_SUELDO: { campo: keyof RegistroSueldo; titulo: string }[] = [
+  { campo: "sueldo", titulo: "Sueldo" },
+  { campo: "compensaciones", titulo: "Compensaciones" },
+  { campo: "viaticos", titulo: "Viáticos" },
+  { campo: "compensacion_especial", titulo: "Comp. especial" },
+  { campo: "prima_vacacional", titulo: "Prima vacacional" },
+  { campo: "otros", titulo: "Otros" },
+];
+
+/** Sueldo vigente e historial. Cada cambio cierra el registro vigente y abre uno nuevo. */
+export const PestanaSueldo: React.FC<PropsPestana> = ({ c, onCambio }) => {
+  const aviso = useAviso();
+  const [cambiando, setCambiando] = useState(false);
+  const { datos, recargar } = useCarga<{
+    vigente: string | null;
+    puede_cambiar: boolean;
+    historial: RegistroSueldo[];
+  }>(() => fh.get("getSueldosColaborador", { id: c.id }), [c.id], {
+    vigente: null,
+    puede_cambiar: false,
+    historial: [],
+  });
+  const actual = datos.historial.find((h) => !h.fecha_fin);
+  // Solo se muestran las columnas que tienen algún monto
+  const columnas = CONCEPTOS_SUELDO.filter(
+    (k) => k.campo === "sueldo" || datos.historial.some((h) => Number(h[k.campo]) > 0)
+  );
+
+  return (
+    <Box>
+      <Box
+        display="flex"
+        alignItems={{ xs: "flex-start", sm: "center" }}
+        flexDirection={{ xs: "column", sm: "row" }}
+        justifyContent="space-between"
+        gap={2}
+        mb={2}
+      >
+        <Box>
+          <Typography variant="caption" color="text.secondary">
+            Sueldo mensual vigente
+          </Typography>
+          <Typography variant="h4">{formatoMoneda(datos.vigente)}</Typography>
+          {actual && (
+            <Typography variant="body2" color="text.secondary">
+              Desde {formatoFecha(actual.fecha_inicio)}
+              {Number(actual.compensaciones) > 0 &&
+                ` · Compensaciones ${formatoMoneda(actual.compensaciones)}`}
+            </Typography>
+          )}
+        </Box>
+        {datos.puede_cambiar && c.estatus !== "BAJA" && (
+          <Button
+            variant="contained"
+            startIcon={<Icon>payments</Icon>}
+            onClick={() => setCambiando(true)}
+          >
+            Cambiar sueldo
+          </Button>
+        )}
+      </Box>
+      <Typography variant="subtitle2" mb={1}>
+        Historial
+      </Typography>
+      <TablaFH<RegistroSueldo>
+        denso
+        filas={datos.historial}
+        vacio="Sin registros de sueldo."
+        columnas={[
+          { campo: "fecha_inicio", titulo: "Desde", render: (h) => formatoFecha(h.fecha_inicio) },
+          {
+            campo: "fecha_fin",
+            titulo: "Hasta",
+            render: (h) =>
+              h.fecha_fin ? (
+                formatoFecha(h.fecha_fin)
+              ) : (
+                <Chip size="small" label="Vigente" color="success" />
+              ),
+          },
+          ...columnas.map((k) => ({
+            campo: k.campo as string,
+            titulo: k.titulo,
+            alinear: "right" as const,
+            render: (h: RegistroSueldo) => formatoMoneda(h[k.campo] as string),
+          })),
+          {
+            campo: "motivo",
+            titulo: "Motivo",
+            render: (h) =>
+              h.id_transferencia ? `Transferencia #${h.id_transferencia}` : h.motivo || "—",
+          },
+          {
+            campo: "registrado_por",
+            titulo: "Registró",
+            render: (h) =>
+              h.registrado_por
+                ? `${h.registrado_por.nombre} ${h.registrado_por.apellido_paterno}`
+                : "—",
+          },
+        ]}
+      />
+      <ModalFormulario
+        abierto={cambiando}
+        titulo="Cambiar sueldo"
+        ancho="sm"
+        descripcion="El sueldo vigente termina en la fecha en que empieza el nuevo y ambos quedan en el historial. Los montos son mensuales."
+        iniciales={{
+          sueldo: actual ? Number(actual.sueldo) : undefined,
+          compensaciones: actual ? Number(actual.compensaciones) || undefined : undefined,
+          viaticos: actual ? Number(actual.viaticos) || undefined : undefined,
+          fecha_inicio: new Date().toISOString().slice(0, 10),
+        }}
+        campos={[
+          { nombre: "sueldo", etiqueta: "Sueldo", tipo: "numero", requerido: true, ancho: 6 },
+          {
+            nombre: "fecha_inicio",
+            etiqueta: "A partir de",
+            tipo: "fecha",
+            requerido: true,
+            ancho: 6,
+          },
+          { nombre: "compensaciones", etiqueta: "Compensaciones", tipo: "numero", ancho: 4 },
+          { nombre: "viaticos", etiqueta: "Viáticos", tipo: "numero", ancho: 4 },
+          { nombre: "compensacion_especial", etiqueta: "Comp. especial", tipo: "numero", ancho: 4 },
+          { nombre: "prima_vacacional", etiqueta: "Prima vacacional", tipo: "numero", ancho: 6 },
+          { nombre: "otros", etiqueta: "Otros", tipo: "numero", ancho: 6 },
+          {
+            nombre: "motivo",
+            etiqueta: "Motivo",
+            requerido: true,
+            ancho: 12,
+            ayuda: "Por ejemplo: aumento anual, promoción, ajuste",
+          },
+        ]}
+        onCerrar={() => setCambiando(false)}
+        onGuardar={async (v) => {
+          await fh.post("cambiarSueldoColaborador", { ...v, id: c.id });
+          aviso.exito("Sueldo actualizado.");
+          recargar();
+          onCambio();
+        }}
+      />
+    </Box>
+  );
+};
+
 /* ------------------------------------------------------------------ Incidencias */
 
 export const PestanaIncidencias: React.FC<PropsPestana & { puedeRegistrar: boolean }> = ({

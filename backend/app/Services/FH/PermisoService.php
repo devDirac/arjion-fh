@@ -65,12 +65,18 @@ class PermisoService
     {
         $alcance = $this->alcance($usuario, $permiso);
 
+        // Además de su empresa, dirección o área, cada quien alcanza a toda su cadena de mando (la gente a su
+        // cargo directa e indirectamente), aunque esté registrada en otra área o dirección.
+        $equipo = fn () => [...$this->equipo($usuario), $usuario->id];
         return match ($alcance) {
             Rol::TODO => $query,
-            Rol::EMPRESA => $query->where("{$tabla}.id_empresa", $usuario->id_empresa),
-            Rol::DIRECCION => $query->whereIn("{$tabla}.id_area", $this->areasDeMiDireccion($usuario)),
-            Rol::AREA => $query->where("{$tabla}.id_area", $usuario->id_area),
-            Rol::EQUIPO => $query->whereIn("{$tabla}.id", [...$this->equipo($usuario), $usuario->id]),
+            Rol::EMPRESA => $query->where(fn ($q) => $q->where("{$tabla}.id_empresa", $usuario->id_empresa)
+                ->orWhereIn("{$tabla}.id", $equipo())),
+            Rol::DIRECCION => $query->where(fn ($q) => $q->whereIn("{$tabla}.id_area", $this->areasDeMiDireccion($usuario))
+                ->orWhereIn("{$tabla}.id", $equipo())),
+            Rol::AREA => $query->where(fn ($q) => $q->where("{$tabla}.id_area", $usuario->id_area)
+                ->orWhereIn("{$tabla}.id", $equipo())),
+            Rol::EQUIPO => $query->whereIn("{$tabla}.id", $equipo()),
             Rol::PROPIO => $query->where("{$tabla}.id", $usuario->id),
             default => $query->whereRaw('1 = 0'),
         };
@@ -79,7 +85,12 @@ class PermisoService
     /** ¿Puede el usuario ejercer el permiso sobre este colaborador en particular? */
     public function puedeSobre(Colaborador $usuario, string $permiso, Colaborador $objetivo): bool
     {
-        return match ($this->alcance($usuario, $permiso)) {
+        $alcance = $this->alcance($usuario, $permiso);
+        if (in_array($alcance, [Rol::EMPRESA, Rol::DIRECCION, Rol::AREA], true)
+            && ($objetivo->id === $usuario->id || in_array($objetivo->id, $this->equipo($usuario), true))) {
+            return true; // su cadena de mando, aunque esté en otra área o dirección
+        }
+        return match ($alcance) {
             Rol::TODO => true,
             Rol::EMPRESA => $objetivo->id_empresa !== null && $objetivo->id_empresa === $usuario->id_empresa,
             Rol::DIRECCION => in_array($objetivo->id_area, $this->areasDeMiDireccion($usuario), true),
@@ -126,15 +137,13 @@ class PermisoService
         return Colaborador::where('id_jefe_inmediato', $usuario->id)->activos()->exists();
     }
 
+    /** Áreas de la dirección a la que pertenece y de las direcciones que dirige (pueden ser otras). */
     private function areasDeMiDireccion(Colaborador $usuario): array
     {
-        if (!$usuario->id_area) {
-            return [];
-        }
-        return $this->cacheAreas[$usuario->id] ??= Area::where(
-            'id_empresa_direccion',
-            Area::whereKey($usuario->id_area)->value('id_empresa_direccion')
-        )->pluck('id')->all();
+        return $this->cacheAreas[$usuario->id] ??= Area::whereIn('id_empresa_direccion', array_filter([
+            $usuario->id_area ? Area::whereKey($usuario->id_area)->value('id_empresa_direccion') : null,
+            ...\App\Models\FH\EmpresaDireccion::where('id_director', $usuario->id)->pluck('id')->all(),
+        ]))->pluck('id')->all();
     }
 
     private function equipo(Colaborador $usuario): array

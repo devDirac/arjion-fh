@@ -16,6 +16,7 @@ import {
   PestanaIncidencias,
   PestanaJerarquia,
   PestanaProyectos,
+  PestanaSueldo,
 } from "components/FH/expediente/Pestanas";
 import { AccesoNuevo, DialogoCredenciales } from "components/FH/Acceso";
 import { fh } from "actions/fhApi";
@@ -63,6 +64,8 @@ const ExpedientePage: React.FC = () => {
     { key: "general", label: "Datos generales", icon: "person" },
     { key: "documentos", label: "Documentos", icon: "description" },
     { key: "proyectos", label: "Proyectos", icon: "work" },
+    // Solo para quien ve los datos sensibles de la persona (la API los manda solo entonces)
+    { key: "sueldo", label: "Sueldo", icon: "payments", ver: "sueldo_contrato" in c },
     { key: "incidencias", label: "Incidencias", icon: "event_busy", ver: puede("incidencias.ver") },
     { key: "cv", label: "CV", icon: "school" },
     { key: "cursos", label: "Cursos y vacunas", icon: "vaccines" },
@@ -247,6 +250,7 @@ const ExpedientePage: React.FC = () => {
       {pestana === "proyectos" && (
         <PestanaProyectos c={c} editable={puede("asignaciones.editar")} onCambio={recargar} />
       )}
+      {pestana === "sueldo" && <PestanaSueldo c={c} editable={editable} onCambio={recargar} />}
       {pestana === "incidencias" && (
         <PestanaIncidencias
           c={c}
