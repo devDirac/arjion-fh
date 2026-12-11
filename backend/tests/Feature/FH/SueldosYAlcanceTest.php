@@ -13,14 +13,14 @@ class SueldosYAlcanceTest extends FhTestCase
         $this->como(6);
         $diana = $this->diana();
 
-        // En datos generales ya no se puede cambiar el sueldo de un activo
-        $this->putJson('/api/fh/editarColaborador', ['id' => $diana->id, 'sueldo_contrato' => 30000])
-            ->assertStatus(422)->assertJsonPath('data.sueldo_contrato.0', 'Usa la pestaña Sueldo.');
+        // Factor Humano captura el sueldo en datos generales: queda en el historial
+        $this->putJson('/api/fh/editarColaborador', ['id' => $diana->id, 'sueldo_contrato' => 30000])->assertOk();
+        $this->assertSame('Captura de Factor Humano', HistorialSueldo::where('id_colaborador', $diana->id)->value('motivo'));
 
         $cs = $this->postJson('/api/fh/solicitarCambioSueldo', [
             'id' => $diana->id, 'sueldo' => 35000, 'compensaciones' => 1500, 'fecha_inicio' => now()->toDateString(), 'motivo' => 'Aumento anual',
         ])->assertOk()->assertJsonPath('estatus', 'PENDIENTE');
-        $this->assertNull($diana->fresh()->sueldo_contrato); // nada cambia hasta que autoricen
+        $this->assertEquals(30000, $diana->fresh()->sueldo_contrato); // nada cambia hasta que autoricen
 
         // Un segundo trámite para la misma persona no
         $this->postJson('/api/fh/solicitarCambioSueldo', [
@@ -39,6 +39,7 @@ class SueldosYAlcanceTest extends FhTestCase
             ->assertOk()->assertJsonPath('estatus', 'APLICADA');
         $this->assertEquals(35000, $diana->fresh()->sueldo_contrato);
         $this->assertSame(1, HistorialSueldo::where('id_colaborador', $diana->id)->whereNull('fecha_fin')->count());
+        $this->assertSame(2, HistorialSueldo::where('id_colaborador', $diana->id)->count());
 
         // Con fecha futura: autorizado, se aplica hasta su fecha (comando diario)
         $this->como(6);

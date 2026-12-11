@@ -76,28 +76,7 @@ Artisan::command('fh:migrar-arjion
         return 1;
     }
 
-    $this->table(
-        ['Qué', 'Nuevos', 'Actualizados', 'Vinculados a existentes', 'Omitidos'],
-        collect($servicio->conteo())->map(fn ($c, $que) => [$que, ...$c])->values()->all()
-    );
-
-    $avisos = $servicio->avisos();
-    $archivo = storage_path('app/private/migracion-arjion/' . now()->format('Ymd-His-v') . ($simular ? '-simulacion' : '') . '.csv');
-    @mkdir(dirname($archivo), 0775, true);
-    $f = fopen($archivo, 'w');
-    fwrite($f, "\xEF\xBB\xBF"); // BOM para que Excel respete acentos
-    fputcsv($f, ['Qué', 'Id en Arjion', 'Estatus en Arjion', 'Aviso']);
-    foreach ($avisos as $a) {
-        fputcsv($f, $a);
-    }
-    fclose($f);
-
-    if ($avisos) {
-        $this->warn(count($avisos) . ' avisos (datos que se dejaron vacíos o no se migraron). Resumen:');
-        $resumen = collect($avisos)->map(fn ($a) => preg_replace(['/«[^»]*»/u', '/\d+/'], ['«…»', 'N'], $a[3]))->countBy()->sortDesc();
-        $this->table(['Aviso', 'Veces'], $resumen->map(fn ($n, $t) => [$t, $n])->values()->all());
-    }
-    $this->line("Detalle de avisos: {$archivo}");
+    \App\Support\ReporteMigracion::mostrar($this, $servicio->conteo(), $servicio->avisos(), '', $simular);
     $this->info($simular ? 'Simulación terminada: no se guardó nada.' : 'Migración terminada.');
     return 0;
 })->purpose('Migra catálogos y usuarios de Arjion (db_dirac) al módulo de Factor Humano');
@@ -133,3 +112,58 @@ Artisan::command('fh:asignar-rol
     $this->line('Roles actuales: ' . $c->roles()->pluck('clave')->implode(', '));
     return 0;
 })->purpose('Da o quita un rol a un colaborador (por ejemplo, el primer administrador de Factor Humano)');
+
+// Migra los documentos (usuarios_archivos) y las fotos de Arjion. Los archivos se leen de una copia de
+// /var/www/html/sgi-dirac/archivos (--origen). Va después de fh:migrar-arjion. Ver backend/README.md.
+Artisan::command('fh:migrar-documentos-arjion
+        {--origen= : Carpeta con la copia de sgi-dirac/archivos (o FH_ARCHIVOS_ARJION en .env)}
+        {--simular : Revisa todo sin copiar archivos ni guardar nada}
+        {--solo-nuevos : No toca lo que ya se migró antes}
+        {--sin-fotos : No migra las fotos}
+        {--usuarios= : Solo estos usuarios de Arjion (ids separados por coma), para probar}
+        {--conexion= : Conexión de Arjion (por omisión mysql_arjion)}', function () {
+    $origen = $this->option('origen') ?: config('fh.archivos_arjion');
+    if (!$origen || !is_dir($origen)) {
+        $this->error('Indica la carpeta con la copia de los archivos de Arjion: --origen=/ruta/archivos');
+        return 1;
+    }
+    $conexion = $this->option('conexion') ?: config('fh.conexion_arjion', 'mysql_arjion');
+    try {
+        $total = \Illuminate\Support\Facades\DB::connection($conexion)->table('usuarios_archivos')->count();
+    } catch (\Throwable $e) {
+        $this->error("No se pudo leer Arjion con la conexión «{$conexion}»: " . $e->getMessage());
+        return 1;
+    }
+    if (!\Illuminate\Support\Facades\Schema::hasColumn('fh_colaborador_documentos', 'legacy_id')) {
+        $this->error('Faltan migraciones de la base: corre primero php artisan migrate');
+        return 1;
+    }
+    if (!\App\Models\FH\Colaborador::whereNotNull('legacy_id_usuario')->exists()) {
+        $this->error('Primero migra los usuarios: php artisan fh:migrar-arjion');
+        return 1;
+    }
+    $usuarios = $this->option('usuarios')
+        ? array_values(array_filter(array_map('intval', explode(',', $this->option('usuarios')))))
+        : null;
+    $simular = (bool) $this->option('simular');
+    $this->info(($simular ? 'SIMULACIÓN · ' : '') . "Documentos de Arjion: {$total} registros en usuarios_archivos" . ($usuarios ? ' (solo ' . count($usuarios) . ' usuarios)' : '') . "; archivos en {$origen}");
+
+    $servicio = app(\App\Services\FH\MigracionDocumentosArjionService::class)
+        ->configurar($conexion, $origen, $simular, (bool) $this->option('solo-nuevos'), $usuarios);
+    \Illuminate\Support\Facades\DB::beginTransaction();
+    try {
+        $servicio->documentos();
+        if (!$this->option('sin-fotos')) {
+            $servicio->fotos();
+        }
+        $simular ? \Illuminate\Support\Facades\DB::rollBack() : \Illuminate\Support\Facades\DB::commit();
+    } catch (\Throwable $e) {
+        \Illuminate\Support\Facades\DB::rollBack();
+        $this->error('La migración se detuvo y no se guardó nada en la base: ' . $e->getMessage());
+        $this->line($e->getFile() . ':' . $e->getLine());
+        return 1;
+    }
+    \App\Support\ReporteMigracion::mostrar($this, $servicio->conteo(), $servicio->avisos(), 'documentos-', $simular);
+    $this->info($simular ? 'Simulación terminada: no se copió ni se guardó nada.' : 'Migración de documentos terminada.');
+    return 0;
+})->purpose('Migra documentos y fotos de los colaboradores desde Arjion');

@@ -154,10 +154,7 @@ export const PestanaGeneral: React.FC<
           ? { ...f, etiquetaInicial: nombrePersona(c.jefe_inmediato) }
           : f
       )
-      // El sueldo de un activo se cambia en la pestaña Sueldo (lo autoriza Dirección General)
-      .filter(
-        (f) => f.nombre !== "sueldo_contrato" || ("sueldo_contrato" in c && c.estatus !== "ACTIVO")
-      );
+      .filter((f) => f.nombre !== "sueldo_contrato" || "sueldo_contrato" in c);
     // En un borrador, los datos para activar van juntos al inicio (incluido el proyecto principal)
     const paraActivar = esBorrador
       ? [

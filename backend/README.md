@@ -76,12 +76,14 @@ app/
     ExcelColaboradoresService exportación, plantilla e importación (PhpSpreadsheet)
     CorreoMasivoService      envío masivo con variables, adjuntos y estatus por destinatario
     AccesoService            usuario y contraseña: generar temporal, validar con límite de intentos, cambiar
-    MigracionArjionService   migración de catálogos, usuarios y sueldos desde db_dirac (comando fh:migrar-arjion)
+    MigracionArjionService   migración de catálogos, usuarios y sueldo de contrato desde db_dirac (fh:migrar-arjion)
+    MigracionDocumentosArjionService  documentos y fotos de Arjion (fh:migrar-documentos-arjion)
+    FotoService              recorte cuadrado de fotos (subida y migración)
     SueldoService            sueldo vigente e historial: cada cambio cierra el registro vigente y abre otro
     CambioSueldoService      cambio de sueldo como trámite: lo solicita FH, lo autoriza Dirección General, se aplica en su fecha
     PermisoService           roles con alcance PROPIO / EQUIPO / AREA / DIRECCION / EMPRESA / TODO
     BitacoraService          registro de cada movimiento (quién, cuándo, antes y después)
-database/migrations/         17 migraciones fh_* (3 del 25/11: autorización por rol e incidencias, requisiciones, correos; 1 del 01/12: porcentaje de transferencia, lugar de trabajo, permiso incidencias.equipo; 1 del 02/12: contraseña y último acceso; 1 del 07/12: contraseña de Arjion; 2 del 08/12: conceptos del historial de sueldos y trámite de cambio de sueldo)
+database/migrations/         18 migraciones fh_* (3 del 25/11: autorización por rol e incidencias, requisiciones, correos; 1 del 01/12: porcentaje de transferencia, lugar de trabajo, permiso incidencias.equipo; 1 del 02/12: contraseña y último acceso; 1 del 07/12: contraseña de Arjion; 2 del 08/12: conceptos del historial de sueldos y trámite de cambio de sueldo; 1 del 10/12: id de Arjion en documentos)
 database/seeders/            FhCatalogosBaseSeeder (producción) y FhDemoSeeder (solo local/pruebas)
 tests/Feature/FH/            pruebas de sesión, permisos, colaboradores, movimientos, expediente,
                              revisión de roles (RevisionRolesTest), requisición/Excel/foto/correos (PendientesModuloTest)
@@ -100,7 +102,7 @@ resources/views/fh/pdf/      formatos PDF: requisición (SC-FO-DAF-02), notifica
 | La baja exige reasignar subordinados, cierra asignaciones y sesiones; no borra nada | `ColaboradorService::darDeBaja` |
 | Proyecto principal + adicionales = 100%; el principal absorbe la diferencia | `AsignacionService` |
 | Alcance: además de su empresa, dirección o área, cada quien alcanza a toda su cadena de mando (gente a su cargo directa e indirecta) aunque esté registrada en otra área; un director también alcanza las direcciones que dirige | `PermisoService` |
-| Sueldo: un cambio se solicita en la pestaña Sueldo (quien tiene `colaboradores.editar` y `colaboradores.ver_sensibles` sobre la persona, es decir Factor Humano) y lo autoriza la Dirección General (flujo `SUELDO`, configurable); nada cambia hasta que se autoriza y se aplica en su fecha de inicio (al momento o con `fh:aplicar-transferencias`). También cambia con una transferencia autorizada. En datos generales ya no se edita el sueldo de un activo. Cada cambio cierra el registro vigente del historial y abre otro | `CambioSueldoService`, `SueldoService` |
+| Sueldo: un cambio se solicita en la pestaña Sueldo (quien tiene `colaboradores.editar` y `colaboradores.ver_sensibles` sobre la persona, es decir Factor Humano) y lo autoriza la Dirección General (flujo `SUELDO`, configurable); nada cambia hasta que se autoriza y se aplica en su fecha de inicio (al momento o con `fh:aplicar-transferencias`). También cambia con una transferencia autorizada. Factor Humano también puede corregir el sueldo directamente en datos generales: queda en el historial con motivo «Captura de Factor Humano». Cada cambio cierra el registro vigente del historial y abre otro | `CambioSueldoService`, `SueldoService` |
 | Transferencia: la solicita el director; autorizan el director de la dirección que recibe (si es el mismo, se autoriza solo) y la Dirección General; no se aplica hasta la última firma. Con `porcentaje` < 100 reparte el tiempo: agrega una asignación adicional y el proyecto principal conserva el resto | flujo `TRANSFERENCIA` (configurable) |
 | Autorizaciones con suplente por delegación temporal | `fh_delegaciones` |
 | Sueldo, NSS, CURP, RFC y datos médicos solo con `colaboradores.ver_sensibles` | `ColaboradorController` |
@@ -147,7 +149,7 @@ Respuestas: éxito = el dato tal cual (HTTP 200); error = `{ success: false, mes
 | `cat_perfil_dirac` + `usuario_perfil_dirac` | `fh_cat_puestos` + `fh_colaboradores.id_puesto` |
 | `usuario_proyecto`, `usuario_trayectoria` | `fh_asignaciones_proyecto` |
 | `dcmx_asignaciones_usuarios` | `fh_transferencias` + `fh_autorizaciones` |
-| `dcmx_historico_sueldo` | `fh_historial_sueldos` |
+| `dcmx_historico_sueldo` (nómina) | no se migra; el historial de sueldo empieza con el sueldo de contrato |
 | `usuarios_archivos` + `cat_archivos_usuarios` | `fh_colaborador_documentos` + `fh_cat_tipos_documento` |
 | `gfh_home_office`, `gfh_vacations`, `gfh_incapacidad` | `fh_incidencias` |
 | `fh_req_personal` | `fh_requisiciones` (`legacy_id`) |
@@ -207,15 +209,52 @@ Qué se migra y cómo:
 | `id_director_area` | director de cada empresa–dirección | El más frecuente entre su personal activo |
 | — | roles | Colaborador a todo activo; Director a cada director; Director General a quien dirige la "Dirección General"; Jefe a quien tiene gente a su cargo o era nivel A. **Factor Humano (ADMIN_FH) se asigna a mano**: el primero con `php artisan fh:asignar-rol <usuario o correo> ADMIN_FH`; los demás, desde Roles, permisos y flujos |
 | `usuario_proyecto` | proyecto principal (100%) | Desde la fecha de ingreso |
-| `dcmx_historico_sueldo` | `fh_historial_sueldos` + sueldo vigente | En Arjion cada registro es un recibo de nómina con lo pagado en el periodo: se pasa a mensual (quincena × 2, semana × 52/12, mes × 1). Los pagos especiales (inicio = fin: aguinaldo, utilidades, compensación especial) no son sueldo y no se migran; prima vacacional y otros pagos del recibo tampoco. Una quincena distinta entre dos iguales (incompleta) no cuenta como cambio. Recibos seguidos con el mismo sueldo y compensación se juntan en un periodo; el último de un activo queda vigente. Si alguien ya tiene cambios de sueldo hechos en el sistema nuevo, su historial no se toca |
+| `direcciones.sueldo_contrato` | sueldo vigente + primer registro de `fh_historial_sueldos` | Solo el sueldo de contrato actual de cada activo (motivo «Sueldo de contrato al migrar de Arjion», desde el día de la migración). **La nómina de Arjion (`dcmx_historico_sueldo`) no se migra**: este módulo no maneja nómina. A partir de ahí el historial se arma con los cambios hechos aquí. Si alguien ya tiene cambios de sueldo hechos en el sistema nuevo, su historial no se toca |
 | `contrasenia` (MD5) | `password_legacy` | Cada quien entra con su usuario (o correo) y su contraseña de Arjion; al primer ingreso se guarda con bcrypt y se borra la anterior |
 
 Correo, usuario, CURP y número de control deben ser únicos: si en Arjion se repiten, se queda con el dato el registro
 activo más antiguo (o, entre bajas, la más reciente) y a los demás se les deja vacío, con aviso.
 
+## Migración de documentos y fotos desde Arjion
+
+Va **después** de `fh:migrar-arjion`. Los registros salen de `usuarios_archivos` (por la conexión de solo lectura) y los
+archivos de una **copia** de `/var/www/html/sgi-dirac/archivos` del servidor de Arjion (10.0.8.33, ~8.4 GB). Nunca se
+toca el servidor de Arjion: solo se lee.
+
+```bash
+# 1) En el servidor nuevo (10.0.8.45): copiar los archivos (se puede repetir; solo trae lo nuevo o cambiado)
+df -h /srv                                                         # que haya al menos 10 GB libres
+mkdir -p /srv/arjion/migracion
+rsync -a --info=progress2 mgomezt@10.0.8.33:/var/www/html/sgi-dirac/archivos/ /srv/arjion/migracion/archivos/
+
+# 2) Migrar (en backend/)
+php artisan migrate
+php artisan fh:migrar-documentos-arjion --origen=/srv/arjion/migracion/archivos --simular   # ensayo
+php artisan fh:migrar-documentos-arjion --origen=/srv/arjion/migracion/archivos             # real
+```
+
+| Opción | Para qué |
+| --- | --- |
+| `--origen=` | Carpeta con la copia de `sgi-dirac/archivos` (o `FH_ARCHIVOS_ARJION` en `.env`) |
+| `--simular` | Revisa registros y archivos sin copiar ni guardar nada |
+| `--solo-nuevos` | No toca lo que ya se migró antes |
+| `--usuarios=10,25` | Solo esos usuarios de Arjion (para probar en local con unos cuantos archivos) |
+| `--sin-fotos` | No migra las fotos |
+| `--conexion=` | Otra conexión de Arjion (por omisión `mysql_arjion`) |
+
+| Arjion | Nuevo | Notas |
+| --- | --- | --- |
+| `usuarios_archivos` estatus 1 Cargado | documento `CARGADO`, validado | El archivo se copia a `fh/expedientes/{id}/arjion-{id en Arjion}-{nombre}` del disco de documentos. Se busca por la ruta guardada en `path` + `nombre` (y variantes: ruta relativa, últimas dos carpetas, solo el nombre). Si no está en la copia → no se migra, con aviso |
+| estatus 3 No aplica / 4 No cuenta | `NO_APLICA` / `NO_CUENTA` | Sin archivo |
+| estatus 2 Pendiente | — | No se migra: el expediente nuevo ya lo muestra como faltante |
+| varios del mismo tipo | historial del documento | Queda vigente el más reciente de Arjion, salvo que ya se haya subido uno en el sistema nuevo |
+| `usuarios_dirac.imagen` | foto del expediente | Recortada cuadrada en JPG (`fh/expedientes/{id}/foto/arjion.jpg`). Se omiten las imágenes genéricas (default, avatar…) y a quien ya subió foto en el sistema nuevo |
+
+Se puede repetir: cada documento se reconoce por su id de Arjion (`legacy_id`). Los registros van en una transacción;
+el detalle de avisos queda en `storage/app/private/migracion-arjion/documentos-*.csv`.
+
 ## Pendiente (siguientes fases)
 
-- Migración del resto de Arjion: documentos (`usuarios_archivos` y sus
-  archivos), fotos, incidencias (`gfh_*`), vacunas, cursos, CV, horarios, trayectoria de proyectos y requisiciones
+- Migración del resto de Arjion: incidencias (`gfh_*`), vacunas, cursos, CV, horarios, trayectoria de proyectos y requisiciones
   (`fh_req_personal`, candidatos).
 - Integración y despliegue: enlace desde el menú de Arjion, cron de transferencias, worker de cola, `KEY_SECRET` real, CORS de producción.

@@ -61,7 +61,10 @@ php artisan fh:migrar-arjion
 ```
 
 En VS Code son las tareas `5. Arjion: base limpia`, `6. Arjion: ensayo de migración` y `7. Arjion: migrar catálogos y usuarios`.
-Migra catálogos, usuarios (con sus contraseñas de Arjion) e historial de sueldos. El primer administrador de Factor Humano se da con
+Migra catálogos, usuarios (con sus contraseñas de Arjion) y su sueldo de contrato actual (la nómina no se migra).
+Después, con una copia de la carpeta `sgi-dirac/archivos` de Arjion, se migran documentos y fotos:
+`php artisan fh:migrar-documentos-arjion --origen=C:\ruta\archivos --simular` (tareas `8` y `9`, que leen
+`FH_ARCHIVOS_ARJION` del `.env`). El primer administrador de Factor Humano se da con
 `php artisan fh:asignar-rol <usuario o correo> ADMIN_FH`. Detalles en
 [`backend/README.md` › Migración desde Arjion](backend/README.md#migración-desde-arjion-catálogos-y-usuarios).
 

@@ -406,22 +406,10 @@ class ColaboradorController extends FhController
     {
         $carpeta = config('fh.carpeta_documentos') . "/{$idColaborador}/foto";
         $disco = config('fh.disco_documentos');
-        $lado = (int) config('fh.foto_lado_px');
-        $origen = function_exists('imagecreatefromstring') ? @imagecreatefromstring($archivo->get()) : false;
-        if (!$origen) {
+        $jpg = \App\Services\FH\FotoService::cuadrada($archivo->get());
+        if ($jpg === null) {
             return $archivo->store($carpeta, $disco);
         }
-        $ancho = imagesx($origen);
-        $alto = imagesy($origen);
-        $corte = min($ancho, $alto);
-        $destino = imagecreatetruecolor(min($lado, $corte), min($lado, $corte));
-        imagecopyresampled($destino, $origen, 0, 0, (int) (($ancho - $corte) / 2), (int) (($alto - $corte) / 2),
-            imagesx($destino), imagesy($destino), $corte, $corte);
-        ob_start();
-        imagejpeg($destino, null, 85);
-        $jpg = ob_get_clean();
-        imagedestroy($origen);
-        imagedestroy($destino);
         $ruta = $carpeta . '/' . Str::uuid() . '.jpg';
         Storage::disk($disco)->put($ruta, $jpg);
         return $ruta;

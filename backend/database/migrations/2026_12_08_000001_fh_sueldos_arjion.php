@@ -16,7 +16,7 @@ return new class extends Migration
             $table->decimal('compensacion_especial', 12, 2)->default(0)->after('viaticos');
             $table->decimal('prima_vacacional', 12, 2)->default(0)->after('compensacion_especial');
             $table->decimal('otros', 12, 2)->default(0)->after('prima_vacacional');
-            $table->integer('legacy_id')->nullable()->index()->after('registrado_por'); // dcmx_historico_sueldo.id
+            $table->integer('legacy_id')->nullable()->index()->after('registrado_por'); // id_usuario de Arjion (sueldo migrado)
         });
     }
 

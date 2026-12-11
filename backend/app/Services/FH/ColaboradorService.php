@@ -167,11 +167,10 @@ class ColaboradorService
 
             if ($sueldoNuevo) {
                 $sueldos = app(SueldoService::class);
-                if ($c->estatus === Colaborador::ACTIVO) {
-                    throw new ReglaNegocioException(
-                        'El sueldo de un colaborador activo se cambia desde la pestaña Sueldo y lo autoriza Dirección General.',
-                        ['sueldo_contrato' => ['Usa la pestaña Sueldo.']]
-                    );
+                if ($c->estatus === Colaborador::ACTIVO && $sueldoNuevo['valor'] !== null && $sueldoNuevo['valor'] !== '') {
+                    // Captura directa de Factor Humano: queda en el historial (un aumento con autorización de
+                    // Dirección General se solicita desde la pestaña Sueldo)
+                    $sueldos->cambiar($c, ['sueldo' => $sueldoNuevo['valor'], 'motivo' => 'Captura de Factor Humano']);
                 } elseif ($c->estatus === Colaborador::BORRADOR) {
                     $c->forceFill(['sueldo_contrato' => $sueldoNuevo['valor'] === '' ? null : $sueldoNuevo['valor']])->save();
                     $sueldos->ajustarBorrador($c, $sueldoNuevo['valor']);

@@ -6,6 +6,8 @@ return [
 
     // Conexión de solo lectura a Arjion (db_dirac) para fh:migrar-arjion
     'conexion_arjion' => env('FH_CONEXION_ARJION', 'mysql_arjion'),
+    // Copia de /var/www/html/sgi-dirac/archivos del servidor de Arjion, para fh:migrar-documentos-arjion
+    'archivos_arjion' => env('FH_ARCHIVOS_ARJION'),
 
     // Dirección del sistema (va en el correo con el acceso del colaborador)
     'url_sistema' => env('FH_URL_SISTEMA', 'http://localhost:3000'),

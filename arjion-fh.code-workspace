@@ -168,6 +168,22 @@
         "problemMatcher": []
       },
       {
+        "label": "8. Arjion: ensayo de documentos y fotos (no guarda nada)",
+        "type": "shell",
+        "command": "php artisan fh:migrar-documentos-arjion --simular",
+        "options": { "cwd": "${workspaceFolder:API · Laravel}" },
+        "presentation": { "reveal": "always", "panel": "shared", "focus": true },
+        "problemMatcher": []
+      },
+      {
+        "label": "9. Arjion: migrar documentos y fotos",
+        "type": "shell",
+        "command": "php artisan fh:migrar-documentos-arjion",
+        "options": { "cwd": "${workspaceFolder:API · Laravel}" },
+        "presentation": { "reveal": "always", "panel": "shared", "focus": true },
+        "problemMatcher": []
+      },
+      {
         "label": "API: aplicar transferencias vencidas",
         "type": "shell",
         "command": "php artisan fh:aplicar-transferencias",

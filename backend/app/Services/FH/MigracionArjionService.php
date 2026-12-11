@@ -273,131 +273,44 @@ class MigracionArjionService
     }
 
     /**
-     * Historial de sueldos (dcmx_historico_sueldo). Arjion guarda un registro por periodo aunque no cambie
-     * nada; aquí se juntan los periodos seguidos con los mismos montos, para que el historial muestre cambios.
-     * El sueldo vigente de un activo es el de su último periodo.
+     * Sueldo: no se migra la nómina de Arjion (dcmx_historico_sueldo son recibos de nómina, y este módulo no
+     * lleva nómina). El historial empieza con el sueldo de contrato vigente de cada activo a la fecha de la
+     * migración; de ahí en adelante lo van formando las transferencias, los cambios autorizados y las
+     * capturas de Factor Humano. legacy_id guarda el id_usuario de Arjion para poder repetir la migración.
      */
     private function sueldos(Collection $usuarios): void
     {
-        $this->conteo['historial de sueldos'] ??= [0, 0, 0, 0];
-        $estatus = $usuarios->keyBy('id_usuario');
-        $tabla = $this->arjion->table('dcmx_historico_sueldo')
-            ->orderBy('id_usuario')->orderByRaw('COALESCE(fecha_inicio, fecha_captura)')->orderBy('id');
-        $actual = null;
-        $filas = [];
-        $procesar = function () use (&$actual, &$filas, $estatus) {
-            if ($actual !== null && $filas) {
-                $this->sueldosDe($actual, $filas, $estatus->get($actual));
-            }
-            $filas = [];
-        };
-        foreach ($tabla->lazy(2000) as $r) {
-            if ($r->id_usuario !== $actual) {
-                $procesar();
-                $actual = $r->id_usuario;
-            }
-            $filas[] = $r;
-        }
-        $procesar();
-    }
-
-    private function sueldosDe($idUsuario, array $filas, ?object $u): void
-    {
-        $id = $this->mapa['colaboradores'][$idUsuario] ?? null;
-        if (!$id || !$u) {
-            return;
-        }
-        $previos = DB::table('fh_historial_sueldos')->where('id_colaborador', $id);
-        if ((clone $previos)->whereNull('legacy_id')->exists()) {
-            $this->aviso('sueldos', $idUsuario, 'Ya tiene cambios de sueldo hechos en el sistema nuevo: no se tocó su historial.', $u->activo ? 'ACTIVO' : 'BAJA');
-            return;
-        }
-        if ((clone $previos)->exists()) {
-            if ($this->soloNuevos) {
-                return;
-            }
-            (clone $previos)->delete();
-        }
-
-        // En Arjion cada registro es un recibo de nómina (FechaInicialPago–FechaFinalPago) con lo pagado en ese
-        // periodo. Los pagos especiales (aguinaldo, utilidades, compensación especial) van con inicio = fin y no
-        // son sueldo. El monto del periodo se pasa a mensual (quincena × 2, semana × 52/12, mes × 1).
-        $recibos = [];
-        foreach ($filas as $r) {
-            $inicio = $this->fecha($r->fecha_inicio) ?? $this->fecha($r->fecha_captura);
-            $finRecibo = $this->fecha($r->fecha_fin);
-            if (!$inicio || $finRecibo === $inicio || (float) $r->sueldo <= 0) {
+        $this->conteo['sueldo vigente'] ??= [0, 0, 0, 0];
+        foreach ($usuarios->where('activo', true) as $u) {
+            $id = $this->mapa['colaboradores'][$u->id_usuario] ?? null;
+            if (!$id) {
                 continue;
             }
-            $factor = $this->factorMensual($inicio, $finRecibo);
-            [$compensaciones, $nota] = $this->monto($r->compensaciones);
-            $recibos[] = [
-                'montos' => ['sueldo' => round((float) $r->sueldo * $factor, 2), 'compensaciones' => round($compensaciones * $factor, 2)],
-                'nota' => $nota, 'inicio' => $inicio, 'fin' => $finRecibo, 'legacy' => $r->id,
-            ];
-        }
-        // Un recibo distinto entre dos iguales (A, B, A) suele ser un periodo incompleto (ingreso, incapacidad,
-        // ajuste): no es un cambio de sueldo
-        $recibos = array_values(array_filter($recibos, function ($rec, $i) use ($recibos) {
-            $antes = $recibos[$i - 1]['montos'] ?? null;
-            $despues = $recibos[$i + 1]['montos'] ?? null;
-            return !($antes !== null && $antes === $despues && $rec['montos'] !== $antes);
-        }, ARRAY_FILTER_USE_BOTH));
-
-        // Recibos seguidos con el mismo sueldo y compensación mensual son un solo periodo
-        $periodos = [];
-        foreach ($recibos as $rec) {
-            $ultimo = $periodos ? count($periodos) - 1 : null;
-            if ($ultimo !== null && $periodos[$ultimo]['montos'] === $rec['montos']) {
-                $periodos[$ultimo]['fin'] = $rec['fin'] ?? $periodos[$ultimo]['fin'];
+            $sueldo = (float) DB::table('fh_colaboradores')->where('id', $id)->value('sueldo_contrato');
+            $historial = DB::table('fh_historial_sueldos')->where('id_colaborador', $id);
+            if ((clone $historial)->whereNull('legacy_id')->exists()) {
+                continue; // ya tiene movimientos de sueldo hechos en el sistema nuevo
+            }
+            $previo = (clone $historial)->first();
+            if ($previo && $this->soloNuevos) {
                 continue;
             }
-            $periodos[] = $rec;
-        }
-        $n = count($periodos);
-        foreach ($periodos as $i => $p) {
-            $fin = $i < $n - 1 ? $periodos[$i + 1]['inicio'] : ($u->activo ? null : ($p['fin'] ?? $this->fecha($u->fecha_baja)));
-            DB::table('fh_historial_sueldos')->insert($p['montos'] + [
-                'id_colaborador' => $id,
-                'viaticos' => 0,
-                'fecha_inicio' => $p['inicio'],
-                'fecha_fin' => $fin,
-                'motivo' => 'Migrado de Arjion' . ($p['nota'] ? " · Compensaciones: {$p['nota']}" : ''),
-                'legacy_id' => $p['legacy'],
+            if ($sueldo <= 0) {
+                (clone $historial)->delete();
+                continue;
+            }
+            if ($previo) {
+                (clone $historial)->update(['sueldo' => $sueldo, 'updated_at' => now()]);
+                $this->conteo['sueldo vigente'][1]++;
+                continue;
+            }
+            DB::table('fh_historial_sueldos')->insert([
+                'id_colaborador' => $id, 'sueldo' => $sueldo, 'fecha_inicio' => now()->toDateString(),
+                'motivo' => 'Sueldo de contrato al migrar de Arjion', 'legacy_id' => $u->id_usuario,
                 'created_at' => now(), 'updated_at' => now(),
             ]);
-            $this->conteo['historial de sueldos'][0]++;
+            $this->conteo['sueldo vigente'][0]++;
         }
-        if ($n && $u->activo) {
-            DB::table('fh_colaboradores')->where('id', $id)->update(['sueldo_contrato' => $periodos[$n - 1]['montos']['sueldo']]);
-        }
-    }
-
-    /** Cuántas veces cabe el periodo del recibo en un mes. Sin fecha de fin se asume quincena (así paga la nómina). */
-    private function factorMensual(string $inicio, ?string $fin): float
-    {
-        if (!$fin) {
-            return 2.0;
-        }
-        $dias = (int) round((strtotime($fin) - strtotime($inicio)) / 86400) + 1;
-        return match (true) {
-            $dias >= 26 => 1.0,
-            $dias >= 13 => 2.0,
-            $dias >= 6 && $dias <= 8 => 52 / 12,
-            $dias > 0 => round(30.4 / $dias, 4),
-            default => 2.0,
-        };
-    }
-
-    /** "$1,500.00" → 1500.0; un texto que no es número se conserva como nota. */
-    private function monto($v): array
-    {
-        $t = trim((string) $v);
-        if ($t === '') {
-            return [0.0, null];
-        }
-        $limpio = str_replace(['$', ',', ' '], '', $t);
-        return is_numeric($limpio) ? [round((float) $limpio, 2), null] : [0.0, Str::substr($t, 0, 150)];
     }
 
     private function datosColaborador(object $u, ?object $d, ?object $ua, Collection $areas, ?object $up): ?array

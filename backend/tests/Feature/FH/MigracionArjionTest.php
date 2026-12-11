@@ -49,7 +49,7 @@ class MigracionArjionTest extends FhTestCase
         $catalogo('cat_gfh_vacunas', ['dosis']);
         $s->create('usuarios_dirac', function (Blueprint $t) {
             $t->integer('id_usuario')->primary();
-            foreach (['usuario', 'contrasenia', 'nombre', 'apellidos', 'genero', 'correo', 'telefono', 'nivel', 'curp', 'rfc', 'rfid'] as $c) {
+            foreach (['usuario', 'contrasenia', 'nombre', 'apellidos', 'genero', 'correo', 'telefono', 'nivel', 'curp', 'rfc', 'rfid', 'imagen'] as $c) {
                 $t->text($c)->nullable();
             }
             foreach (['no_control', 'id_area', 'status', 'id_director_area', 'eliminado', 'extension', 'id_empresa', 'jefe_inmediato',
@@ -80,18 +80,14 @@ class MigracionArjionTest extends FhTestCase
                 $t->integer($col);
             });
         }
-        $s->create('dcmx_historico_sueldo', function (Blueprint $t) {
+        $s->create('usuarios_archivos', function (Blueprint $t) {
             $t->integer('id')->primary();
-            $t->integer('id_usuario');
-            $t->date('fecha_inicio')->nullable();
-            $t->date('fecha_fin')->nullable();
-            $t->date('fecha_captura')->nullable();
-            $t->decimal('sueldo', 11, 2)->default(0);
-            $t->text('compensaciones')->nullable();
-            $t->integer('id_empresa')->nullable();
-            $t->decimal('compensacion_especial', 11, 2)->default(0);
-            $t->decimal('prima_vacacional', 11, 2)->default(0);
-            $t->decimal('otros', 11, 0)->default(0);
+            $t->integer('id_usuario')->nullable();
+            $t->integer('id_tipo_documento_usuario')->nullable();
+            foreach (['nombre', 'tamanio', 'tipo', 'path'] as $c) {
+                $t->text($c)->nullable();
+            }
+            $t->integer('estatus')->default(1);
         });
         $s->create('direccion_colonias', fn (Blueprint $t) => [$t->integer('id_paqueteria_colonia'), $t->text('nombre'), $t->integer('ciudad'), $t->integer('cp')]);
         $s->create('direccion_ciudades', fn (Blueprint $t) => [$t->integer('id_paqueteria_ciudad'), $t->text('nombre'), $t->integer('estado')]);
@@ -146,25 +142,9 @@ class MigracionArjionTest extends FhTestCase
         ]);
         $a->table('usuario_perfil_dirac')->insert([['id_usuario' => 501, 'id_perfil_dirac' => 501], ['id_usuario' => 502, 'id_perfil_dirac' => 502]]);
         $a->table('usuario_proyecto')->insert([['id_usuario' => 501, 'id_proyecto' => 501], ['id_usuario' => 502, 'id_proyecto' => 501]]);
-        // Rosa: tres meses igual (se juntan), luego aumento y compensación; la baja Pablo (505) cierra su último periodo
-        $a->table('dcmx_historico_sueldo')->insert([
-            ['id' => 1, 'id_usuario' => 501, 'fecha_inicio' => '2025-01-01', 'fecha_fin' => '2025-01-31', 'sueldo' => 50000, 'compensaciones' => ''],
-            ['id' => 2, 'id_usuario' => 501, 'fecha_inicio' => '2025-02-01', 'fecha_fin' => '2025-02-28', 'sueldo' => 50000, 'compensaciones' => ''],
-            ['id' => 3, 'id_usuario' => 501, 'fecha_inicio' => '2025-03-01', 'fecha_fin' => '2025-03-31', 'sueldo' => 50000, 'compensaciones' => ''],
-            ['id' => 4, 'id_usuario' => 501, 'fecha_inicio' => '2025-04-01', 'fecha_fin' => '2025-04-30', 'sueldo' => 55000, 'compensaciones' => '$2,000.00'],
-            ['id' => 5, 'id_usuario' => 501, 'fecha_inicio' => '2025-05-01', 'fecha_fin' => '2025-05-31', 'sueldo' => 55000, 'compensaciones' => '2000'],
-            ['id' => 6, 'id_usuario' => 505, 'fecha_inicio' => '2011-01-01', 'fecha_fin' => '2012-03-31', 'sueldo' => 9000, 'compensaciones' => 'vales'],
-            // Pablo: recibos quincenales (se pasan a mensual), una quincena incompleta y un aguinaldo (inicio = fin)
-            ['id' => 7, 'id_usuario' => 502, 'fecha_inicio' => '2025-01-01', 'fecha_fin' => '2025-01-15', 'sueldo' => 10000, 'compensaciones' => '500'],
-            ['id' => 8, 'id_usuario' => 502, 'fecha_inicio' => '2025-01-16', 'fecha_fin' => '2025-01-31', 'sueldo' => 10000, 'compensaciones' => '500'],
-            ['id' => 9, 'id_usuario' => 502, 'fecha_inicio' => '2025-02-01', 'fecha_fin' => '2025-02-15', 'sueldo' => 4000, 'compensaciones' => '500'],
-            ['id' => 10, 'id_usuario' => 502, 'fecha_inicio' => '2025-02-16', 'fecha_fin' => '2025-02-28', 'sueldo' => 10000, 'compensaciones' => '500'],
-            ['id' => 11, 'id_usuario' => 502, 'fecha_inicio' => '2025-03-01', 'fecha_fin' => '2025-03-15', 'sueldo' => 12000, 'compensaciones' => '500'],
-            ['id' => 12, 'id_usuario' => 502, 'fecha_inicio' => '2025-03-16', 'fecha_fin' => '2025-03-31', 'sueldo' => 12000, 'compensaciones' => '500'],
-            ['id' => 13, 'id_usuario' => 502, 'fecha_inicio' => '2025-12-20', 'fecha_fin' => '2025-12-20', 'sueldo' => 50000, 'compensaciones' => ''],
-        ]);
         $a->table('direcciones')->insert(['id_direccion' => 1, 'id_usuario' => 501, 'id_colonia' => 500, 'calle' => 'Insurgentes', 'numero' => '10',
-            'nss' => '123-45-67890-1', 'id_escolaridad' => 501, 'titulado' => 1, 'tipo_sangre' => 'o +', 'nombre_contacto' => 'Luis Gómez']);
+            'nss' => '123-45-67890-1', 'id_escolaridad' => 501, 'titulado' => 1, 'tipo_sangre' => 'o +', 'nombre_contacto' => 'Luis Gómez',
+            'sueldo_contrato' => 55000]);
     }
 
     private function migrar(array $opciones = []): string
@@ -194,24 +174,14 @@ class MigracionArjionTest extends FhTestCase
         $this->assertSame('Benito Juárez', $rosa->domicilio->municipio);
         $this->assertSame('TORRE', $rosa->asignacionesVigentes()->first()->proyecto->clave);
 
-        // Historial de sueldos: periodos iguales juntos; el vigente queda abierto y es su sueldo actual
-        $historial = DB::table('fh_historial_sueldos')->where('id_colaborador', $rosa->id)->orderBy('fecha_inicio')->get();
-        $this->assertCount(2, $historial);
-        $this->assertSame(['2025-01-01', '2025-04-01'], [$historial[0]->fecha_inicio, $historial[0]->fecha_fin]);
-        $this->assertNull($historial[1]->fecha_fin);
-        $this->assertEquals([55000, 2000], [$historial[1]->sueldo, $historial[1]->compensaciones]);
+        // Sueldo: no se migra la nómina; el historial empieza con el sueldo de contrato vigente
+        $historial = DB::table('fh_historial_sueldos')->where('id_colaborador', $rosa->id)->get();
+        $this->assertCount(1, $historial);
+        $this->assertEquals(55000, $historial[0]->sueldo);
+        $this->assertNull($historial[0]->fecha_fin);
+        $this->assertSame(now()->toDateString(), $historial[0]->fecha_inicio);
         $this->assertEquals(55000, $rosa->sueldo_contrato);
-        $bajaSueldo = DB::table('fh_historial_sueldos')->where('id_colaborador', Colaborador::where('legacy_id_usuario', 505)->value('id'))->first();
-        $this->assertSame('2012-03-31', $bajaSueldo->fecha_fin);
-        $this->assertStringContainsString('vales', $bajaSueldo->motivo);
-
-        // Quincenas: mensual = quincena × 2; la quincena incompleta y el aguinaldo no cuentan como cambio
-        $pablo = Colaborador::where('legacy_id_usuario', 502)->first();
-        $sueldosPablo = DB::table('fh_historial_sueldos')->where('id_colaborador', $pablo->id)->orderBy('fecha_inicio')->get();
-        $this->assertCount(2, $sueldosPablo);
-        $this->assertEquals([20000, 1000, '2025-01-01', '2025-03-01'], [$sueldosPablo[0]->sueldo, $sueldosPablo[0]->compensaciones, $sueldosPablo[0]->fecha_inicio, $sueldosPablo[0]->fecha_fin]);
-        $this->assertEquals([24000, null], [$sueldosPablo[1]->sueldo, $sueldosPablo[1]->fecha_fin]);
-        $this->assertEquals(24000, $pablo->sueldo_contrato);
+        $this->assertSame(0, DB::table('fh_historial_sueldos')->where('id_colaborador', Colaborador::where('legacy_id_usuario', 505)->value('id'))->count());
 
         $pablo = Colaborador::where('legacy_id_usuario', 502)->firstOrFail();
         $this->assertSame(['De los Santos', 'Ruiz'], [$pablo->apellido_paterno, $pablo->apellido_materno]);
@@ -291,5 +261,72 @@ class MigracionArjionTest extends FhTestCase
         $this->assertFalse($rosa->roles()->pluck('clave')->contains('ADMIN_FH'));
         $this->assertSame(1, Artisan::call('fh:asignar-rol', ['colaborador' => 'nadie']));
         $this->assertSame(1, Artisan::call('fh:asignar-rol', ['colaborador' => 'rgomez', 'rol' => 'NO_EXISTE']));
+    }
+
+    /** Documentos y fotos: registros de usuarios_archivos + archivos de una copia de sgi-dirac/archivos. */
+    public function test_migra_documentos_y_fotos_desde_la_copia_de_archivos(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake(config('fh.disco_documentos'));
+        $this->migrar();
+        $origen = sys_get_temp_dir() . '/arjion-archivos-' . uniqid();
+        @mkdir("{$origen}/501", 0777, true);
+        @mkdir("{$origen}/fotos", 0777, true);
+        file_put_contents("{$origen}/501/acta.pdf", '%PDF-1.4 vieja');
+        file_put_contents("{$origen}/501/acta2.pdf", '%PDF-1.4 nueva');
+        $img = imagecreatetruecolor(40, 30);
+        imagepng($img, "{$origen}/fotos/rosa.png");
+
+        $a = DB::connection('arjion_prueba');
+        $a->table('cat_archivos_usuarios')->insert([
+            ['id' => 501, 'clave' => 'ACTA', 'nombre' => 'Acta de nacimiento', 'estatus' => 1, 'obligatorio' => 1],
+            ['id' => 502, 'clave' => 'LICX', 'nombre' => 'Licencia de grúa', 'estatus' => 1, 'obligatorio' => 2],
+        ]);
+        $this->migrar(['--solo-catalogos' => true]);
+        $a->table('usuarios_archivos')->insert([
+            ['id' => 1, 'id_usuario' => 501, 'id_tipo_documento_usuario' => 501, 'nombre' => 'acta.pdf', 'path' => 'archivos/501/', 'estatus' => 1],
+            ['id' => 2, 'id_usuario' => 501, 'id_tipo_documento_usuario' => 501, 'nombre' => 'acta2.pdf', 'path' => '../archivos/501/acta2.pdf', 'estatus' => 1],
+            ['id' => 3, 'id_usuario' => 502, 'id_tipo_documento_usuario' => 502, 'nombre' => '', 'path' => '', 'estatus' => 4],
+            ['id' => 4, 'id_usuario' => 502, 'id_tipo_documento_usuario' => 501, 'nombre' => '', 'path' => '', 'estatus' => 2],
+            ['id' => 5, 'id_usuario' => 501, 'id_tipo_documento_usuario' => 502, 'nombre' => 'no-esta.pdf', 'path' => 'archivos/501/', 'estatus' => 1],
+            ['id' => 6, 'id_usuario' => 999, 'id_tipo_documento_usuario' => 501, 'nombre' => 'x.pdf', 'path' => 'archivos/999/', 'estatus' => 1],
+        ]);
+        $a->table('usuarios_dirac')->where('id_usuario', 501)->update(['imagen' => 'archivos/fotos/rosa.png']);
+        $a->table('usuarios_dirac')->where('id_usuario', 502)->update(['imagen' => 'img/default.png']);
+
+        $correr = function (array $o = []) use ($origen) {
+            $codigo = Artisan::call('fh:migrar-documentos-arjion', ['--conexion' => 'arjion_prueba', '--origen' => $origen] + $o);
+            $salida = Artisan::output();
+            $this->assertSame(0, $codigo, $salida);
+            return $salida;
+        };
+
+        // Simulación: no guarda ni copia nada
+        $correr(['--simular' => true]);
+        $this->assertSame(0, DB::table('fh_colaborador_documentos')->whereNotNull('legacy_id')->count());
+        $this->assertSame([], \Illuminate\Support\Facades\Storage::disk(config('fh.disco_documentos'))->allFiles());
+
+        $salida = $correr();
+        $rosa = Colaborador::where('legacy_id_usuario', 501)->first();
+        $actas = DB::table('fh_colaborador_documentos')->where('id_colaborador', $rosa->id)->orderBy('legacy_id')->get();
+        $this->assertCount(2, $actas);
+        $this->assertSame([0, 1], $actas->pluck('vigente')->map(fn ($v) => (int) $v)->all()); // la más reciente queda vigente
+        $disco = \Illuminate\Support\Facades\Storage::disk(config('fh.disco_documentos'));
+        $this->assertSame('%PDF-1.4 nueva', $disco->get($actas[1]->archivo_path));
+        $this->assertSame('acta2.pdf', $actas[1]->nombre_original);
+        $this->assertSame('CARGADO', $actas[1]->estatus);
+
+        $pablo = Colaborador::where('legacy_id_usuario', 502)->first();
+        $this->assertSame(['NO_CUENTA'], DB::table('fh_colaborador_documentos')->where('id_colaborador', $pablo->id)->pluck('estatus')->all());
+        $this->assertStringContainsString('Archivo no encontrado', $salida);
+        $this->assertStringContainsString('no está migrado', $salida);
+
+        // Foto recortada como JPG; la genérica no se migra
+        $this->assertSame(config('fh.carpeta_documentos') . "/{$rosa->id}/foto/arjion.jpg", $rosa->fresh()->foto_path);
+        $this->assertTrue($disco->exists($rosa->fresh()->foto_path));
+        $this->assertNull($pablo->fresh()->foto_path);
+
+        // Repetir no duplica
+        $correr();
+        $this->assertSame(3, DB::table('fh_colaborador_documentos')->whereNotNull('legacy_id')->count());
     }
 }
