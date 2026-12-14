@@ -80,7 +80,8 @@ export const camposLaborales: CampoFH[] = [
     etiqueta: "Sueldo de contrato (mensual)",
     tipo: "numero",
     ancho: 4,
-    ayuda: "Queda en el historial. Un aumento con autorización de Dirección General se solicita en la pestaña Sueldo",
+    ayuda:
+      "Queda en el historial. Un aumento con autorización de Dirección General se solicita en la pestaña Sueldo",
   },
 ];
 
