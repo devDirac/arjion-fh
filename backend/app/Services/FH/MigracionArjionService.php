@@ -285,10 +285,13 @@ class MigracionArjionService
         // Bajas: sin sueldo migrado (limpia lo que dejaron versiones anteriores de la migración)
         $bajas = $usuarios->where('activo', false)->map(fn ($u) => $this->mapa['colaboradores'][$u->id_usuario] ?? null)->filter()->values();
         foreach ($bajas->chunk(500) as $lote) {
-            DB::table('fh_historial_sueldos')->whereIn('id_colaborador', $lote->all())->whereNotNull('legacy_id')
-                ->whereNotExists(fn ($q) => $q->select(DB::raw(1))->from('fh_historial_sueldos as n')
-                    ->whereColumn('n.id_colaborador', 'fh_historial_sueldos.id_colaborador')->whereNull('n.legacy_id'))
-                ->delete();
+            // Sin subconsulta sobre la misma tabla: MySQL no permite borrar de una tabla que se lee en el WHERE (error 1093)
+            $conCambiosNuevos = DB::table('fh_historial_sueldos')->whereIn('id_colaborador', $lote->all())
+                ->whereNull('legacy_id')->distinct()->pluck('id_colaborador')->all();
+            $limpiar = array_values(array_diff($lote->all(), $conCambiosNuevos));
+            if ($limpiar) {
+                DB::table('fh_historial_sueldos')->whereIn('id_colaborador', $limpiar)->whereNotNull('legacy_id')->delete();
+            }
         }
         foreach ($usuarios->where('activo', true) as $u) {
             $id = $this->mapa['colaboradores'][$u->id_usuario] ?? null;
