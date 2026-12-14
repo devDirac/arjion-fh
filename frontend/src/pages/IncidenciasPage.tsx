@@ -101,7 +101,7 @@ const IncidenciasPage: React.FC = () => {
         conColaborador
         filas={datos.data}
         onCambio={recargar}
-        onFila={(i: any) => navigate(`/colaboradores/${i.id_colaborador}?tab=incidencias`)}
+        onFila={(i: any) => navigate(`/fh/colaboradores/${i.id_colaborador}?tab=incidencias`)}
         vacio={cargando ? "Cargando..." : "Sin incidencias en el periodo."}
       />
       {datos.total > 100 && <Pie pagina={pagina} total={datos.total} onPagina={setPagina} />}

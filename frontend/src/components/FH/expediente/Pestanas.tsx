@@ -1864,7 +1864,7 @@ export const PestanaJerarquia: React.FC<{ c: Colaborador }> = ({ c }) => {
               py: 0.5,
               cursor: "pointer",
             }}
-            onClick={() => navigate(`/colaboradores/${p.id}`)}
+            onClick={() => navigate(`/fh/colaboradores/${p.id}`)}
           >
             <Typography variant="body2" fontWeight={600}>
               {nombrePersona(p)}
@@ -1898,7 +1898,7 @@ export const PestanaJerarquia: React.FC<{ c: Colaborador }> = ({ c }) => {
             py={0.5}
             borderBottom="1px solid #eee"
             sx={{ cursor: "pointer" }}
-            onClick={() => navigate(`/colaboradores/${s.id}`)}
+            onClick={() => navigate(`/fh/colaboradores/${s.id}`)}
           >
             <Typography variant="body2" fontWeight={600}>
               {nombrePersona(s)}

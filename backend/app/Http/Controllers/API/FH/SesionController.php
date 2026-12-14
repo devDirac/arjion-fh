@@ -4,12 +4,13 @@ namespace App\Http\Controllers\API\FH;
 
 use App\Models\FH\Colaborador;
 use App\Services\FH\AccesoService;
+use App\Services\FH\ModuloService;
 use App\Services\FH\PermisoService;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Http\Request;
 
 /**
- * Entrada al módulo desde Arjion. Arjion abre la app con ?id=<id_usuario cifrado> (igual que Compras);
+ * Entrada a la suite (login principal, con los usuarios de Factor Humano) y desde Arjion. Arjion abre la app con ?id=<id_usuario cifrado> (igual que Compras);
  * aquí se descifra una sola vez y se emite un token de Sanctum. Todas las demás rutas exigen ese token.
  */
 class SesionController extends FhController
@@ -109,6 +110,7 @@ class SesionController extends FhController
             'tiene_password' => (bool) $c->password,
             // Con contraseña temporal solo puede cambiarla; la API bloquea lo demás (FhPasswordVigente)
             'debe_cambiar_password' => (bool) $c->debe_cambiar_password,
+            'nombre' => $c->nombre,
             'nombre_completo' => $c->nombre_completo,
             'correo' => $c->correo,
             'tiene_foto' => $c->tiene_foto,
@@ -119,6 +121,8 @@ class SesionController extends FhController
             'puesto' => $c->puesto?->nombre,
             'area' => $c->area?->nombre,
             'empresa' => $c->empresa?->nombre,
+            // Módulos de la suite a los que puede entrar (el portal muestra además los que vienen próximamente)
+            'modulos' => app(ModuloService::class)->clavesConAcceso($c),
         ];
     }
 }

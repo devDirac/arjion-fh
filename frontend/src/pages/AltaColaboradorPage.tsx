@@ -78,7 +78,7 @@ const AltaColaboradorPage: React.FC = () => {
           ? "Colaborador registrado y activo."
           : "Borrador guardado. Puedes completarlo desde su expediente."
       );
-      navigate(`/colaboradores/${c.id}`);
+      navigate(`/fh/colaboradores/${c.id}`);
     } catch (e) {
       const porCampo = erroresCampos(e);
       setErrores(porCampo);

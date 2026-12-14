@@ -58,7 +58,7 @@ const RequisicionesPage: React.FC = () => {
             variant="contained"
             sx={estiloBotonPrincipal}
             startIcon={<Icon>person_search</Icon>}
-            onClick={() => navigate("/requisiciones/nueva")}
+            onClick={() => navigate("/fh/requisiciones/nueva")}
           >
             Nueva requisición
           </Button>
@@ -114,7 +114,7 @@ const RequisicionesPage: React.FC = () => {
       <TablaFH
         denso
         filas={datos.data}
-        onFila={(r: any) => navigate(`/requisiciones/${r.id}`)}
+        onFila={(r: any) => navigate(`/fh/requisiciones/${r.id}`)}
         vacio={cargando ? "Cargando..." : "Sin requisiciones."}
         columnas={[
           { campo: "folio", titulo: "Folio" },

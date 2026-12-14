@@ -198,7 +198,7 @@ const InicioPage: React.FC = () => {
             valor={pendientes.length}
             detalle={pendientes.length ? "Trámites esperando tu respuesta" : "Estás al día"}
             color={pendientes.length ? COLORES.naranja : COLORES.verde}
-            onClick={() => navigate("/autorizaciones")}
+            onClick={() => navigate("/fh/autorizaciones")}
           />
         </Grid>
         {avance && (
@@ -208,7 +208,7 @@ const InicioPage: React.FC = () => {
               titulo="Mi expediente"
               valor={`${avance.porcentaje}%`}
               detalle={<BarraAvance valor={avance.porcentaje} mt={0.5} />}
-              onClick={() => usuario && navigate(`/colaboradores/${usuario.id}`)}
+              onClick={() => usuario && navigate(`/fh/colaboradores/${usuario.id}`)}
             />
           </Grid>
         )}
@@ -223,7 +223,9 @@ const InicioPage: React.FC = () => {
               }
               color={borradores > 0 ? COLORES.naranja : COLORES.cielo}
               onClick={() =>
-                navigate(borradores > 0 ? "/colaboradores?estatus=BORRADOR" : "/colaboradores")
+                navigate(
+                  borradores > 0 ? "/fh/colaboradores?estatus=BORRADOR" : "/fh/colaboradores"
+                )
               }
             />
           </Grid>
@@ -236,7 +238,7 @@ const InicioPage: React.FC = () => {
               valor={porAlta.length}
               detalle="Candidatos seleccionados en requisiciones"
               color={porAlta.length ? COLORES.naranja : COLORES.verde}
-              onClick={() => navigate("/requisiciones?por_alta=1")}
+              onClick={() => navigate("/fh/requisiciones?por_alta=1")}
             />
           </Grid>
         ) : (
@@ -263,7 +265,7 @@ const InicioPage: React.FC = () => {
                 <Button
                   size="small"
                   endIcon={<Icon>arrow_forward</Icon>}
-                  onClick={() => navigate("/autorizaciones")}
+                  onClick={() => navigate("/fh/autorizaciones")}
                 >
                   Ver todos
                 </Button>
@@ -283,7 +285,7 @@ const InicioPage: React.FC = () => {
                     key={a.id}
                     icono={icono}
                     color={color}
-                    onClick={() => navigate("/autorizaciones")}
+                    onClick={() => navigate("/fh/autorizaciones")}
                     derecha={a.delegada ? <Chip size="small" label="Delegada" /> : undefined}
                   >
                     {resumenPendiente(a)}
@@ -305,7 +307,7 @@ const InicioPage: React.FC = () => {
                     key={r.id}
                     icono="how_to_reg"
                     color={COLORES.verde}
-                    onClick={() => navigate(`/requisiciones/${r.id}`)}
+                    onClick={() => navigate(`/fh/requisiciones/${r.id}`)}
                     derecha={<Chip size="small" color="success" label={r.por_alta_count} />}
                   >
                     <b>{r.folio}</b> · {r.puesto?.nombre} en {r.area?.nombre}
@@ -345,7 +347,7 @@ const InicioPage: React.FC = () => {
                   <Acceso
                     icono="school"
                     texto="Actualizar mi CV"
-                    onClick={() => navigate(`/colaboradores/${usuario.id}?tab=cv`)}
+                    onClick={() => navigate(`/fh/colaboradores/${usuario.id}?tab=cv`)}
                   />
                 </Grid>
               )}

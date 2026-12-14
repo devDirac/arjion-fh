@@ -33,7 +33,8 @@ class CorreoService
     /** Botón que lleva al sistema. */
     public static function botonSistema(string $texto = 'Ir a Factor Humano'): array
     {
-        return ['texto' => $texto, 'url' => config('fh.url_sistema')];
+        // Factor Humano vive en /fh dentro de la suite
+        return ['texto' => $texto, 'url' => rtrim((string) config('fh.url_sistema'), '/') . '/fh'];
     }
 
     private static function datos(string $asunto, string $contenido, array $opciones): array

@@ -9,6 +9,7 @@ export interface UsuarioSesion {
   usuario?: string | null;
   tiene_password?: boolean;
   debe_cambiar_password?: boolean;
+  nombre?: string;
   nombre_completo: string;
   correo?: string | null;
   tiene_foto?: boolean;
@@ -18,6 +19,8 @@ export interface UsuarioSesion {
   puesto?: string | null;
   area?: string | null;
   empresa?: string | null;
+  /** Módulos de la suite a los que puede entrar (claves: fh, sgi, sandbox, tareas, apm, compras). */
+  modulos?: string[];
 }
 
 export interface Sesion {
@@ -191,4 +194,42 @@ export interface NodoOrganigrama {
   id_jefe_inmediato: number | null;
   subordinados: NodoOrganigrama[];
   tiene_foto?: boolean;
+}
+
+/* ---------- Suite de Arjion ---------- */
+
+export type TipoModulo = "INTERNO" | "ARJION_ID" | "EXTERNO";
+export type EstadoModulo = "ACTIVO" | "PROXIMAMENTE" | "INACTIVO";
+
+/** Tarjeta del portal (getMisModulos). */
+export interface ModuloTarjeta {
+  clave: string;
+  nombre: string;
+  descripcion?: string | null;
+  icono: string;
+  color: string;
+  tipo: TipoModulo;
+  estado: EstadoModulo;
+  ruta: string | null;
+  url: string | null;
+  disponible: boolean;
+  externo: boolean;
+  motivo: string | null;
+}
+
+/** Módulo en la pantalla de Accesos a módulos (getModulos). */
+export interface ModuloSuite {
+  id: number;
+  clave: string;
+  nombre: string;
+  descripcion: string | null;
+  icono: string;
+  color: string;
+  tipo: TipoModulo;
+  ruta: string | null;
+  url: string | null;
+  estado: EstadoModulo;
+  acceso_general: boolean;
+  orden: number;
+  asignados: number;
 }

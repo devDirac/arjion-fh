@@ -52,6 +52,7 @@ class FhCatalogosBaseSeeder extends Seeder
             'correos.enviar' => ['Comunicación', 'Envío masivo de correos a colaboradores'],
             'catalogos.editar' => ['Configuración', 'Administrar catálogos y horarios'],
             'seguridad.administrar' => ['Configuración', 'Administrar roles, permisos y flujos de autorización'],
+            'modulos.asignar' => ['Configuración', 'Asignar acceso a los módulos de la suite (Factor Humano, SGI, Sandbox, Tareas, APM, Compras)'],
         ];
         $nuevos = [];
         foreach ($permisos as $clave => [$modulo, $nombre]) {

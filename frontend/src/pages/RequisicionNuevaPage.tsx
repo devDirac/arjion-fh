@@ -160,7 +160,7 @@ const RequisicionNuevaPage: React.FC = () => {
           ? `Requisición ${r.folio} autorizada; pasa a Factor Humano.`
           : `Requisición ${r.folio} enviada a autorización.`
       );
-      navigate(`/requisiciones/${r.id}`, { replace: true });
+      navigate(`/fh/requisiciones/${r.id}`, { replace: true });
     } catch (e) {
       const porCampo = erroresCampos(e);
       setErrores(porCampo);

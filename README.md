@@ -11,6 +11,22 @@ arjion-fh/
 
 Detalles de cada parte: [`backend/README.md`](backend/README.md) y [`frontend/README.md`](frontend/README.md).
 
+## Suite de Arjion (portal)
+
+El front es también la entrada a toda la suite (`suite.arjion.com`, por ahora `https://10.0.8.45/`):
+
+| Ruta | Qué es |
+| --- | --- |
+| `/` | Login principal (usuarios de Factor Humano) y, ya dentro, el portal con los módulos del usuario |
+| `/fh/...` | Factor Humano. Las direcciones viejas (`/colaboradores/5`, `/inicio`...) se redirigen solas |
+| `/sgi` | SGI: página de "próximamente" |
+
+Los módulos (Factor Humano, SGI, Sandbox SGI, Tareas, APM y Compras) están en la tabla `fh_modulos` y se
+administran en **Factor Humano › Configuración › Accesos a módulos** (permiso `modulos.asignar`, del rol
+Administrador de Factor Humano): estado (activo, próximamente u oculto), dirección, acceso general o por persona.
+Las apps que reciben `?id=` (Sandbox, Compras, Tareas) se abren con el id de Arjion cifrado con `KEY_SECRET`,
+que debe ser la misma clave que la app destino (en el Sandbox, `SGI_ARJION_CLAVE`).
+
 ## Requisitos
 
 PHP 8.2+ (con `pdo_mysql`, `mbstring`, `openssl`, `fileinfo`, `zip`, `gd`), Composer 2, MySQL 8 (o MariaDB 10.6+) y Node 18+.

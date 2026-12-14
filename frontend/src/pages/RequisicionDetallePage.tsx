@@ -421,7 +421,7 @@ const RequisicionDetallePage: React.FC = () => {
                   <Tooltip title="Ver expediente">
                     <IconButton
                       size="small"
-                      onClick={() => navigate(`/colaboradores/${c.id_colaborador}`)}
+                      onClick={() => navigate(`/fh/colaboradores/${c.id_colaborador}`)}
                     >
                       <Icon>badge</Icon>
                     </IconButton>
@@ -527,7 +527,7 @@ const RequisicionDetallePage: React.FC = () => {
         onGuardar={async (v) => {
           const c: any = await fh.post("altaDesdeCandidato", { ...v, id: alta.id });
           aviso.exito("Expediente creado en borrador. Complétalo y actívalo.");
-          navigate(`/colaboradores/${c.id}`);
+          navigate(`/fh/colaboradores/${c.id}`);
         }}
       />
 

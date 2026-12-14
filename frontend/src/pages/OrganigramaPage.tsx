@@ -60,7 +60,7 @@ const Nodo: React.FC<{
           <Icon fontSize="small">{abierto ? "expand_more" : "chevron_right"}</Icon>
         </IconButton>
         <Box
-          onClick={() => navigate(`/colaboradores/${n.id}`)}
+          onClick={() => navigate(`/fh/colaboradores/${n.id}`)}
           sx={{
             cursor: "pointer",
             px: 1.5,

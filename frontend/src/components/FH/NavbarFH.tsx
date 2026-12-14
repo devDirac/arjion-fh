@@ -71,7 +71,7 @@ const NavbarFH: React.FC<{ onCerrarSesion: () => void }> = ({ onCerrarSesion }) 
             component="img"
             src={logo}
             alt="Arjion"
-            onClick={() => ir("/inicio")}
+            onClick={() => ir("/fh/inicio")}
             sx={{ width: 60, cursor: "pointer", ml: 1 }}
           />
           <Typography
@@ -195,7 +195,7 @@ const NavbarFH: React.FC<{ onCerrarSesion: () => void }> = ({ onCerrarSesion }) 
               <MenuItem
                 onClick={() => {
                   setMenuUsuario(null);
-                  ir(`/colaboradores/${usuario.id}`);
+                  ir(`/fh/colaboradores/${usuario.id}`);
                 }}
               >
                 <ListItemIcon>

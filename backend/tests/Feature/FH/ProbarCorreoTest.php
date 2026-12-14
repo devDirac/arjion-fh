@@ -31,7 +31,7 @@ class ProbarCorreoTest extends TestCase
         $this->assertSame('Asunto', $correo->getSubject());
         $this->assertStringContainsString('<p>Hola Iván</p>', $html);
         $this->assertStringContainsString('src="cid:', $html);                 // logo incrustado
-        $this->assertStringContainsString('href="https://10.0.8.45"', $html);   // botón
+        $this->assertStringContainsString('href="https://10.0.8.45/fh"', $html); // botón: Factor Humano en la suite
         $this->assertStringContainsString(config('fh.correo_pie'), $html);
         $nombres = array_map(fn ($p) => $p->getFilename(), $correo->getAttachments());
         $this->assertContains('a.txt', $nombres);

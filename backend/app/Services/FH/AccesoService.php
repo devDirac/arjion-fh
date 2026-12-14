@@ -169,14 +169,14 @@ class AccesoService
         }
         $url = e(config('fh.url_sistema'));
         $html = '<p>Hola ' . e($c->nombre) . ',</p>'
-            . '<p>Ya tienes acceso al sistema de Factor Humano de Arjion.</p>'
+            . '<p>Ya tienes acceso a la suite de Arjion: Factor Humano y los módulos que tengas asignados.</p>'
             . '<p><b>Dirección:</b> <a href="' . $url . '">' . $url . '</a><br>'
             . '<b>Usuario:</b> ' . e($usuario) . '<br>'
             . '<b>Contraseña temporal:</b> ' . e($temporal) . '</p>'
             . '<p>Al entrar por primera vez el sistema te pedirá cambiarla.</p>';
         try {
-            CorreoService::enviar($correo, $c->nombre_completo, 'Tu acceso a Arjion · Factor Humano', $html,
-                ['titulo' => 'Tu acceso a Factor Humano', 'boton' => CorreoService::botonSistema('Entrar a Factor Humano')]);
+            CorreoService::enviar($correo, $c->nombre_completo, 'Tu acceso a Arjion', $html,
+                ['titulo' => 'Tu acceso a Arjion', 'boton' => ['texto' => 'Entrar a Arjion', 'url' => config('fh.url_sistema')]]);
             return $correo;
         } catch (\Throwable $e) {
             Log::warning('FH: no se pudo enviar el acceso por correo', ['colaborador' => $c->id, 'error' => $e->getMessage()]);

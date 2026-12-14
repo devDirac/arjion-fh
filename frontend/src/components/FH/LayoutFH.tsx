@@ -39,10 +39,10 @@ const tituloDe = (pathname: string) => {
   const hit = todas
     .filter((o) => o.route && (pathname === o.route || pathname.startsWith(`${o.route}/`)))
     .sort((a, b) => (b.route?.length || 0) - (a.route?.length || 0))[0];
-  if (pathname.startsWith("/colaboradores/") && pathname !== "/colaboradores/nuevo") {
+  if (pathname.startsWith("/fh/colaboradores/") && pathname !== "/fh/colaboradores/nuevo") {
     return { grupo: "Colaboradores", nombre: "Expediente" };
   }
-  if (pathname.startsWith("/requisiciones/") && pathname !== "/requisiciones/nueva") {
+  if (pathname.startsWith("/fh/requisiciones/") && pathname !== "/fh/requisiciones/nueva") {
     return { grupo: "Reclutamiento", nombre: "Requisición" };
   }
   return { grupo: hit?.grupo || "", nombre: hit?.name || "" };
@@ -156,7 +156,7 @@ const LayoutFH: React.FC<{
     <Box
       sx={{ height: "100%", display: "flex", flexDirection: "column", background: marca.lateral }}
     >
-      <Box sx={{ px: 3, pt: 3, pb: 2.5, cursor: "pointer" }} onClick={() => ir("/inicio")}>
+      <Box sx={{ px: 3, pt: 3, pb: 2.5, cursor: "pointer" }} onClick={() => ir("/fh/inicio")}>
         <Box component="img" src={logo} alt="Arjion" sx={{ width: 108, display: "block" }} />
         <Typography
           sx={{
@@ -171,6 +171,14 @@ const LayoutFH: React.FC<{
         </Typography>
       </Box>
       <Box sx={{ flex: 1, overflowY: "auto", pb: 2 }}>
+        <List dense disablePadding sx={{ mb: 0.5 }}>
+          <ItemMenu
+            o={{ key: "suite", name: "Módulos de Arjion", icon: "apps" }}
+            activo={false}
+            onClick={() => ir("/")}
+          />
+        </List>
+        <Divider sx={{ borderColor: alpha("#fff", 0.08), mx: 3, mb: 0.5 }} />
         {opciones.map((o) =>
           o.collapse ? (
             <Box key={o.key} mt={1.5}>
@@ -216,7 +224,7 @@ const LayoutFH: React.FC<{
         )}
         <Box
           sx={{ minWidth: 0, flex: 1, cursor: "pointer" }}
-          onClick={() => usuario && ir(`/colaboradores/${usuario.id}`)}
+          onClick={() => usuario && ir(`/fh/colaboradores/${usuario.id}`)}
         >
           <Typography noWrap sx={{ color: "#fff", fontSize: 13, fontWeight: 600 }}>
             {usuario?.nombre_completo}
@@ -279,6 +287,11 @@ const LayoutFH: React.FC<{
                 {seccion.nombre || "Inicio"}
               </Typography>
             </Box>
+            <Tooltip title="Módulos de Arjion">
+              <IconButton aria-label="Módulos de Arjion" onClick={() => ir("/")}>
+                <Icon>apps</Icon>
+              </IconButton>
+            </Tooltip>
             <Tooltip
               title={
                 pendientes
@@ -286,7 +299,7 @@ const LayoutFH: React.FC<{
                   : "Sin pendientes por autorizar"
               }
             >
-              <IconButton onClick={() => ir("/autorizaciones")}>
+              <IconButton onClick={() => ir("/fh/autorizaciones")}>
                 <Badge badgeContent={pendientes} color="error" max={99}>
                   <Icon>notifications_none</Icon>
                 </Badge>
@@ -340,7 +353,7 @@ const LayoutFH: React.FC<{
                 <MenuItem
                   onClick={() => {
                     setMenuUsuario(null);
-                    ir(`/colaboradores/${usuario.id}`);
+                    ir(`/fh/colaboradores/${usuario.id}`);
                   }}
                 >
                   <ListItemIcon>

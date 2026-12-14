@@ -17,6 +17,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'fh.permiso' => FhPermiso::class,
             'fh.password' => \App\Http\Middleware\FhPasswordVigente::class,
+            'fh.modulo' => \App\Http\Middleware\FhModulo::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

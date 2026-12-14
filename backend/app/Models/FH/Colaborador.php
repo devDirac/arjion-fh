@@ -109,6 +109,12 @@ class Colaborador extends Authenticatable
         return $this->belongsToMany(Rol::class, 'fh_colaborador_rol', 'id_colaborador', 'id_rol')->withTimestamps();
     }
 
+    /** Módulos de la suite asignados en lo particular (además de los de acceso general). */
+    public function modulos()
+    {
+        return $this->belongsToMany(Modulo::class, 'fh_colaborador_modulo', 'id_colaborador', 'id_modulo')->withTimestamps();
+    }
+
     /* ---------- Expediente ---------- */
 
     public function domicilio()

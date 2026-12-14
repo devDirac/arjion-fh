@@ -290,7 +290,7 @@ const DetalleRequisicion: React.FC<{ r: any }> = ({ r }) => {
       <Button
         size="small"
         startIcon={<Icon>open_in_new</Icon>}
-        onClick={() => navigate(`/requisiciones/${r.id}`)}
+        onClick={() => navigate(`/fh/requisiciones/${r.id}`)}
       >
         Ver requisición completa
       </Button>
@@ -328,7 +328,7 @@ const DetalleSueldo: React.FC<{ s: any }> = ({ s }) => {
       <Button
         size="small"
         startIcon={<Icon>open_in_new</Icon>}
-        onClick={() => navigate(`/colaboradores/${s.id_colaborador}?tab=sueldo`)}
+        onClick={() => navigate(`/fh/colaboradores/${s.id_colaborador}?tab=sueldo`)}
       >
         Ver expediente
       </Button>

@@ -10,8 +10,8 @@ const NotFoundPage: React.FC = () => {
       <Typography variant="body2" mb={2}>
         La dirección no existe o no tienes acceso a ella.
       </Typography>
-      <Button variant="contained" sx={estiloBotonPrincipal} onClick={() => navigate("/inicio")}>
-        Ir al inicio
+      <Button variant="contained" sx={estiloBotonPrincipal} onClick={() => navigate("/fh/inicio")}>
+        Ir al inicio de Factor Humano
       </Button>
     </PaginaFH>
   );

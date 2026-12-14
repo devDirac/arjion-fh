@@ -129,7 +129,7 @@ const ColaboradoresPage: React.FC = () => {
               variant="contained"
               sx={estiloBotonPrincipal}
               startIcon={<Icon>person_add</Icon>}
-              onClick={() => navigate("/colaboradores/nuevo")}
+              onClick={() => navigate("/fh/colaboradores/nuevo")}
             >
               Registrar colaborador
             </Button>
@@ -241,7 +241,7 @@ const ColaboradoresPage: React.FC = () => {
       <TablaFH<Colaborador>
         denso
         filas={datos.data}
-        onFila={(c) => navigate(`/colaboradores/${c.id}`)}
+        onFila={(c) => navigate(`/fh/colaboradores/${c.id}`)}
         vacio={cargando ? "Cargando..." : "No hay colaboradores con esos filtros."}
         columnas={[
           { campo: "no_control", titulo: "No. control" },
@@ -300,7 +300,7 @@ const ColaboradoresPage: React.FC = () => {
         ]}
         acciones={(c) => (
           <Tooltip title="Abrir expediente">
-            <IconButton size="small" onClick={() => navigate(`/colaboradores/${c.id}`)}>
+            <IconButton size="small" onClick={() => navigate(`/fh/colaboradores/${c.id}`)}>
               <Icon>folder_open</Icon>
             </IconButton>
           </Tooltip>

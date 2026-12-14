@@ -17,14 +17,14 @@ import logo from "assets/images/arjion_b.png";
 import { marca } from "tema/temaFH";
 
 const PUNTOS = [
-  ["badge", "Expediente digital completo de cada colaborador"],
-  ["task_alt", "Autorizaciones con flujos configurables y delegación"],
-  ["person_search", "Requisición de personal de punta a punta"],
-  ["insights", "Excel, organigrama y envío masivo de comunicados"],
+  ["groups", "Factor Humano: expedientes, movimientos y reclutamiento"],
+  ["science", "Sandbox SGI: digitalización de formatos"],
+  ["task_alt", "Tareas, Compras y APM"],
+  ["verified", "SGI, muy pronto"],
 ];
 
 /**
- * Pantalla de entrada: usuario (o correo) y contraseña. Quien viene desde el menú de Arjion (?id=...)
+ * Login principal de la suite de Arjion: usuario (o correo) y contraseña de Factor Humano. Quien viene desde el menú de Arjion (?id=...)
  * entra directo sin pasar por aquí. En desarrollo también permite pegar un id cifrado o un token.
  */
 const SinSesionPage: React.FC<{
@@ -83,7 +83,7 @@ const SinSesionPage: React.FC<{
         <Box component="img" src={logo} alt="Arjion" sx={{ width: 140 }} />
         <Box>
           <Typography variant="h2" sx={{ color: "#fff", maxWidth: 440, lineHeight: 1.15 }}>
-            Factor Humano, en un solo lugar.
+            Todos tus módulos de Arjion, en un solo lugar.
           </Typography>
           <Box mt={4} display="grid" gap={2}>
             {PUNTOS.map(([icono, texto]) => (
@@ -114,13 +114,13 @@ const SinSesionPage: React.FC<{
       <Box flex={1} display="flex" alignItems="center" justifyContent="center" p={3}>
         <Box sx={{ width: "100%", maxWidth: 420 }}>
           <Typography variant="overline" color="primary">
-            Arjion · Factor Humano
+            Arjion · Suite
           </Typography>
           <Typography variant="h3" mt={0.5} mb={1}>
             Bienvenido
           </Typography>
           <Typography variant="body2" color="text.secondary" mb={3}>
-            Entra con tu usuario y contraseña.
+            Entra con tu usuario y contraseña de Factor Humano.
           </Typography>
           {(errorLogin || error) && (
             <Alert severity={errorLogin ? "error" : "warning"} sx={{ mb: 2 }}>
