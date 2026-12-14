@@ -145,17 +145,31 @@ class MigracionDocumentosArjionService
     }
 
     /** Foto de cada colaborador (usuarios_dirac.imagen), recortada como las que se suben en el sistema nuevo. */
+    /**
+     * Fotos: en Arjion la foto del colaborador está en direcciones.foto (archivos de sgi-dirac/uploads/fotos);
+     * usuarios_dirac.imagen casi siempre es el logo genérico (uploads/users/logo_dirac.jpg) y solo se usa si no hay otra.
+     */
     public function fotos(): void
     {
         $this->conteo['fotos'] = [0, 0, 0, 0];
         $disco = Storage::disk(config('fh.disco_documentos'));
         $colaboradores = DB::table('fh_colaboradores')->whereNotNull('legacy_id_usuario')->get(['id', 'legacy_id_usuario', 'foto_path'])->keyBy('legacy_id_usuario');
-        $consulta = $this->arjion->table('usuarios_dirac')->whereNotNull('imagen')->where('imagen', '!=', '')
-            ->when($this->usuarios, fn ($q) => $q->whereIn('id_usuario', $this->usuarios))
-            ->select(['id_usuario', 'imagen']);
-        foreach ($consulta->lazyById(500, 'id_usuario') as $u) {
+        $consulta = $this->arjion->table('usuarios_dirac as u')
+            ->leftJoin('direcciones as d', 'd.id_usuario', '=', 'u.id_usuario')
+            ->when($this->usuarios, fn ($q) => $q->whereIn('u.id_usuario', $this->usuarios))
+            ->select(['u.id_usuario', 'u.imagen', 'd.foto']);
+        $vistos = [];
+        foreach ($consulta->lazyById(500, 'u.id_usuario', 'id_usuario') as $u) {
+            if (isset($vistos[$u->id_usuario])) {
+                continue; // por si hay más de un domicilio
+            }
+            $vistos[$u->id_usuario] = true;
             $c = $colaboradores->get($u->id_usuario);
-            if (!$c || preg_match('/(^|\/)(default|avatar|user|usuario|sin_?foto|no_?image)[^\/]*$/i', (string) $u->imagen)) {
+            $rutas = collect([$u->foto ?? null, $u->imagen ?? null])
+                ->map(fn ($r) => preg_replace('/[?#].*$/', '', trim((string) $r)))
+                ->filter(fn ($r) => $r !== '' && !preg_match('/(^|\/)(default|avatar|logo|icon|user|usuario|sin_?foto|no_?image)[^\/]*$/i', $r))
+                ->unique()->values();
+            if (!$c || $rutas->isEmpty()) {
                 continue;
             }
             $destino = config('fh.carpeta_documentos') . "/{$c->id}/foto/arjion.jpg";
@@ -165,17 +179,22 @@ class MigracionDocumentosArjionService
             if ($c->foto_path && $this->soloNuevos) {
                 continue;
             }
-            $archivo = $this->buscar(preg_replace('/[?#].*$/', '', (string) $u->imagen), '', $this->origenFotos);
+            $archivo = null;
+            foreach ($rutas as $r) {
+                $archivo = $this->buscar($r, '', $this->origenFotos) ?? ($this->origenFotos ? $this->buscar($r, '') : null);
+                if ($archivo) {
+                    break;
+                }
+            }
             if (!$archivo) {
-                $this->aviso($u->id_usuario, 'Foto no encontrada en la copia: ' . $u->imagen, 'fotos');
+                $this->aviso($u->id_usuario, 'Foto no encontrada en la copia: ' . $rutas->implode(' | '), 'fotos');
                 $this->conteo['fotos'][3]++;
                 continue;
             }
             if (!$this->simular) {
-                $bytes = file_get_contents($archivo);
-                $jpg = FotoService::cuadrada($bytes);
+                $jpg = FotoService::cuadrada(file_get_contents($archivo));
                 if ($jpg === null) {
-                    $this->aviso($u->id_usuario, 'La foto no es una imagen válida: ' . $u->imagen, 'fotos');
+                    $this->aviso($u->id_usuario, 'La foto no es una imagen válida: ' . basename($archivo), 'fotos');
                     $this->conteo['fotos'][3]++;
                     continue;
                 }

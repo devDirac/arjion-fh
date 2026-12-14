@@ -65,7 +65,7 @@ class MigracionArjionTest extends FhTestCase
             $t->integer('id_usuario');
             $t->integer('id_colonia')->nullable();
             foreach (['calle', 'numero', 'nombre_contacto', 'tel_contacto', 'tel_empresa', 'tel_celular', 'tipo_sangre', 'alergias',
-                'lat', 'lon', 'nss', 'correo_personal', 'titulo_profesional', 'titulo_abrev'] as $c) {
+                'lat', 'lon', 'nss', 'correo_personal', 'titulo_profesional', 'titulo_abrev', 'foto'] as $c) {
                 $t->text($c)->nullable();
             }
             foreach (['id_escolaridad', 'titulado', 'numero_int', 'no_dependientes'] as $c) {
@@ -373,8 +373,10 @@ class MigracionArjionTest extends FhTestCase
         imagepng(imagecreatetruecolor(30, 40), "{$fotos}/501.png");
         imagejpeg(imagecreatetruecolor(50, 20), "{$fotos}/pablo.jpg");
         $a = DB::connection('arjion_prueba');
-        $a->table('usuarios_dirac')->where('id_usuario', 501)->update(['imagen' => '501.png']);
-        $a->table('usuarios_dirac')->where('id_usuario', 502)->update(['imagen' => 'https://arjion.com/sgi-dirac/uploads/fotos/pablo.jpg?v=3']);
+        // Como en Arjion: imagen es el logo genérico y la foto real está en direcciones.foto
+        $a->table('usuarios_dirac')->whereIn('id_usuario', [501, 502])->update(['imagen' => '../uploads/users/logo_dirac.jpg']);
+        $a->table('direcciones')->where('id_usuario', 501)->update(['foto' => '../uploads/fotos/501.png']);
+        $a->table('direcciones')->insert(['id_direccion' => 2, 'id_usuario' => 502, 'foto' => 'https://arjion.com/sgi-dirac/uploads/fotos/pablo.jpg?v=3']);
         $a->table('usuarios_archivos')->insert(['id' => 1, 'id_usuario' => 501, 'id_tipo_documento_usuario' => 1, 'nombre' => 'x.pdf', 'path' => 'archivos/1/', 'estatus' => 1]);
 
         $codigo = Artisan::call('fh:migrar-documentos-arjion', ['--conexion' => 'arjion_prueba', '--origen-fotos' => $fotos, '--solo-fotos' => true]);

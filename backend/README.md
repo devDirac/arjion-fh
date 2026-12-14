@@ -283,7 +283,7 @@ php artisan fh:migrar-documentos-arjion --origen=/srv/arjion/migracion/archivos 
 | estatus 3 No aplica / 4 No cuenta | `NO_APLICA` / `NO_CUENTA` | Sin archivo |
 | estatus 2 Pendiente | — | No se migra: el expediente nuevo ya lo muestra como faltante |
 | varios del mismo tipo | historial del documento | Queda vigente el más reciente de Arjion, salvo que ya se haya subido uno en el sistema nuevo |
-| `usuarios_dirac.imagen` | foto del expediente | Recortada cuadrada en JPG (`fh/expedientes/{id}/foto/arjion.jpg`). Se omiten las imágenes genéricas (default, avatar…) y a quien ya subió foto en el sistema nuevo |
+| `direcciones.foto` (o `usuarios_dirac.imagen`) | foto del expediente | Recortada cuadrada en JPG (`fh/expedientes/{id}/foto/arjion.jpg`). Se omiten las imágenes genéricas (default, avatar…) y a quien ya subió foto en el sistema nuevo |
 
 Se puede repetir: cada documento se reconoce por su id de Arjion (`legacy_id`). Los registros van en una transacción;
 el detalle de avisos queda en `storage/app/private/migracion-arjion/documentos-*.csv`.
