@@ -80,6 +80,19 @@ class MigracionArjionTest extends FhTestCase
                 $t->integer($col);
             });
         }
+        $s->create('dcmx_historico_sueldo', function (Blueprint $t) {
+            $t->integer('id')->primary();
+            $t->integer('id_usuario');
+            $t->date('fecha_inicio')->nullable();
+            $t->date('fecha_fin')->nullable();
+            $t->date('fecha_captura')->nullable();
+            $t->decimal('sueldo', 11, 2)->default(0);
+            $t->text('compensaciones')->nullable();
+            $t->integer('id_empresa')->nullable();
+            $t->decimal('compensacion_especial', 11, 2)->default(0);
+            $t->decimal('prima_vacacional', 11, 2)->default(0);
+            $t->decimal('otros', 11, 0)->default(0);
+        });
         $s->create('usuarios_archivos', function (Blueprint $t) {
             $t->integer('id')->primary();
             $t->integer('id_usuario')->nullable();
@@ -145,6 +158,16 @@ class MigracionArjionTest extends FhTestCase
         $a->table('direcciones')->insert(['id_direccion' => 1, 'id_usuario' => 501, 'id_colonia' => 500, 'calle' => 'Insurgentes', 'numero' => '10',
             'nss' => '123-45-67890-1', 'id_escolaridad' => 501, 'titulado' => 1, 'tipo_sangre' => 'o +', 'nombre_contacto' => 'Luis Gómez',
             'sueldo_contrato' => 55000]);
+        $q = now()->subMonth()->startOfMonth();
+        $a->table('dcmx_historico_sueldo')->insert([
+            // Rosa: los 2 últimos recibos quincenales (distintos) + un aguinaldo posterior (inicio = fin) que no cuenta
+            ['id' => 1, 'id_usuario' => 501, 'fecha_inicio' => $q->copy()->subMonth()->toDateString(), 'fecha_fin' => $q->copy()->subMonth()->addDays(14)->toDateString(), 'sueldo' => 20000],
+            ['id' => 2, 'id_usuario' => 501, 'fecha_inicio' => $q->toDateString(), 'fecha_fin' => $q->copy()->addDays(14)->toDateString(), 'sueldo' => 27000],
+            ['id' => 3, 'id_usuario' => 501, 'fecha_inicio' => $q->copy()->addDays(15)->toDateString(), 'fecha_fin' => $q->copy()->endOfMonth()->toDateString(), 'sueldo' => 27500],
+            ['id' => 4, 'id_usuario' => 501, 'fecha_inicio' => $q->copy()->endOfMonth()->toDateString(), 'fecha_fin' => $q->copy()->endOfMonth()->toDateString(), 'sueldo' => 90000],
+            // Pablo: un solo recibo y sin sueldo de contrato → queda sin sueldo
+            ['id' => 5, 'id_usuario' => 502, 'fecha_inicio' => $q->toDateString(), 'fecha_fin' => $q->copy()->addDays(14)->toDateString(), 'sueldo' => 9000],
+        ]);
     }
 
     private function migrar(array $opciones = []): string
@@ -174,13 +197,16 @@ class MigracionArjionTest extends FhTestCase
         $this->assertSame('Benito Juárez', $rosa->domicilio->municipio);
         $this->assertSame('TORRE', $rosa->asignacionesVigentes()->first()->proyecto->clave);
 
-        // Sueldo: no se migra la nómina; el historial empieza con el sueldo de contrato vigente
+        // Sueldo inicial: suma de los 2 últimos recibos quincenales (el aguinaldo no cuenta)
         $historial = DB::table('fh_historial_sueldos')->where('id_colaborador', $rosa->id)->get();
         $this->assertCount(1, $historial);
-        $this->assertEquals(55000, $historial[0]->sueldo);
+        $this->assertEquals(54500, $historial[0]->sueldo);
         $this->assertNull($historial[0]->fecha_fin);
-        $this->assertSame(now()->toDateString(), $historial[0]->fecha_inicio);
-        $this->assertEquals(55000, $rosa->sueldo_contrato);
+        $this->assertSame(now()->subMonth()->startOfMonth()->toDateString(), substr($historial[0]->fecha_inicio, 0, 10));
+        $this->assertStringContainsString('2 últimos recibos', $historial[0]->motivo);
+        $this->assertEquals(54500, $rosa->sueldo_contrato);
+        $this->assertStringContainsString('últimos recibos son distintos', $salida);
+        $this->assertSame(0, DB::table('fh_historial_sueldos')->where('id_colaborador', Colaborador::where('legacy_id_usuario', 502)->value('id'))->count());
         $this->assertSame(0, DB::table('fh_historial_sueldos')->where('id_colaborador', Colaborador::where('legacy_id_usuario', 505)->value('id'))->count());
 
         $pablo = Colaborador::where('legacy_id_usuario', 502)->firstOrFail();
@@ -217,6 +243,13 @@ class MigracionArjionTest extends FhTestCase
         $despues = [Colaborador::count(), DB::table('fh_cat_areas')->count(), DB::table('fh_colaborador_rol')->count(), DB::table('fh_asignaciones_proyecto')->count(), DB::table('fh_historial_sueldos')->count()];
         $this->assertSame($antes, $despues);
         $this->assertSame('5550001111', Colaborador::where('legacy_id_usuario', 502)->value('telefono'));
+
+        // Si Factor Humano ya cambió el sueldo en el sistema nuevo, repetir la migración lo respeta
+        $rosa = Colaborador::where('legacy_id_usuario', 501)->first();
+        app(\App\Services\FH\SueldoService::class)->cambiar($rosa, ['sueldo' => 60000, 'motivo' => 'Captura de Factor Humano']);
+        $this->migrar();
+        $this->assertEquals(60000, $rosa->fresh()->sueldo_contrato);
+        $this->assertSame(2, DB::table('fh_historial_sueldos')->where('id_colaborador', $rosa->id)->count());
 
         // --solo-nuevos no toca lo ya migrado
         DB::connection('arjion_prueba')->table('usuarios_dirac')->where('id_usuario', 502)->update(['telefono' => '5559999999']);

@@ -76,7 +76,7 @@ app/
     ExcelColaboradoresService exportación, plantilla e importación (PhpSpreadsheet)
     CorreoMasivoService      envío masivo con variables, adjuntos y estatus por destinatario
     AccesoService            usuario y contraseña: generar temporal, validar con límite de intentos, cambiar
-    MigracionArjionService   migración de catálogos, usuarios y sueldo de contrato desde db_dirac (fh:migrar-arjion)
+    MigracionArjionService   migración de catálogos, usuarios y sueldo inicial desde db_dirac (fh:migrar-arjion)
     MigracionDocumentosArjionService  documentos y fotos de Arjion (fh:migrar-documentos-arjion)
     FotoService              recorte cuadrado de fotos (subida y migración)
     SueldoService            sueldo vigente e historial: cada cambio cierra el registro vigente y abre otro
@@ -149,7 +149,7 @@ Respuestas: éxito = el dato tal cual (HTTP 200); error = `{ success: false, mes
 | `cat_perfil_dirac` + `usuario_perfil_dirac` | `fh_cat_puestos` + `fh_colaboradores.id_puesto` |
 | `usuario_proyecto`, `usuario_trayectoria` | `fh_asignaciones_proyecto` |
 | `dcmx_asignaciones_usuarios` | `fh_transferencias` + `fh_autorizaciones` |
-| `dcmx_historico_sueldo` (nómina) | no se migra; el historial de sueldo empieza con el sueldo de contrato |
+| `dcmx_historico_sueldo` (nómina) | solo los 2 últimos recibos, para el sueldo inicial |
 | `usuarios_archivos` + `cat_archivos_usuarios` | `fh_colaborador_documentos` + `fh_cat_tipos_documento` |
 | `gfh_home_office`, `gfh_vacations`, `gfh_incapacidad` | `fh_incidencias` |
 | `fh_req_personal` | `fh_requisiciones` (`legacy_id`) |
@@ -209,7 +209,7 @@ Qué se migra y cómo:
 | `id_director_area` | director de cada empresa–dirección | El más frecuente entre su personal activo |
 | — | roles | Colaborador a todo activo; Director a cada director; Director General a quien dirige la "Dirección General"; Jefe a quien tiene gente a su cargo o era nivel A. **Factor Humano (ADMIN_FH) se asigna a mano**: el primero con `php artisan fh:asignar-rol <usuario o correo> ADMIN_FH`; los demás, desde Roles, permisos y flujos |
 | `usuario_proyecto` | proyecto principal (100%) | Desde la fecha de ingreso |
-| `direcciones.sueldo_contrato` | sueldo vigente + primer registro de `fh_historial_sueldos` | Solo el sueldo de contrato actual de cada activo (motivo «Sueldo de contrato al migrar de Arjion», desde el día de la migración). **La nómina de Arjion (`dcmx_historico_sueldo`) no se migra**: este módulo no maneja nómina. A partir de ahí el historial se arma con los cambios hechos aquí. Si alguien ya tiene cambios de sueldo hechos en el sistema nuevo, su historial no se toca |
+| `dcmx_historico_sueldo` (2 últimos recibos) | sueldo vigente + primer registro de `fh_historial_sueldos` | Sueldo inicial de cada activo = suma del campo `sueldo` de sus **2 últimos recibos** (sin pagos especiales: aguinaldo, utilidades, con inicio = fin; sin compensaciones, prima vacacional ni otros). Empieza en la fecha del penúltimo recibo. Avisos si los dos recibos son distintos, si alguno no es quincenal o si el último tiene más de 45 días. Sin 2 recibos se toma `direcciones.sueldo_contrato`. El resto de la nómina no se migra (este módulo no la lleva). Si alguien ya tiene cambios de sueldo hechos en el sistema nuevo, no se toca |
 | `contrasenia` (MD5) | `password_legacy` | Cada quien entra con su usuario (o correo) y su contraseña de Arjion; al primer ingreso se guarda con bcrypt y se borra la anterior |
 
 Correo, usuario, CURP y número de control deben ser únicos: si en Arjion se repiten, se queda con el dato el registro

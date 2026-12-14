@@ -273,43 +273,85 @@ class MigracionArjionService
     }
 
     /**
-     * Sueldo: no se migra la nómina de Arjion (dcmx_historico_sueldo son recibos de nómina, y este módulo no
-     * lleva nómina). El historial empieza con el sueldo de contrato vigente de cada activo a la fecha de la
-     * migración; de ahí en adelante lo van formando las transferencias, los cambios autorizados y las
-     * capturas de Factor Humano. legacy_id guarda el id_usuario de Arjion para poder repetir la migración.
+     * Sueldo inicial de cada activo: la suma del campo sueldo de sus dos últimos recibos quincenales de
+     * dcmx_historico_sueldo (no se migra el resto de la nómina: este módulo no la lleva). Los pagos especiales
+     * (aguinaldo, utilidades: inicio = fin) no cuentan. Sin dos recibos, se toma el sueldo de contrato de Arjion.
+     * De ahí en adelante el historial lo forman las transferencias, los cambios autorizados y las capturas de
+     * Factor Humano. legacy_id guarda el id_usuario de Arjion para poder repetir la migración.
      */
     private function sueldos(Collection $usuarios): void
     {
         $this->conteo['sueldo vigente'] ??= [0, 0, 0, 0];
+        // Bajas: sin sueldo migrado (limpia lo que dejaron versiones anteriores de la migración)
+        $bajas = $usuarios->where('activo', false)->map(fn ($u) => $this->mapa['colaboradores'][$u->id_usuario] ?? null)->filter()->values();
+        foreach ($bajas->chunk(500) as $lote) {
+            DB::table('fh_historial_sueldos')->whereIn('id_colaborador', $lote->all())->whereNotNull('legacy_id')
+                ->whereNotExists(fn ($q) => $q->select(DB::raw(1))->from('fh_historial_sueldos as n')
+                    ->whereColumn('n.id_colaborador', 'fh_historial_sueldos.id_colaborador')->whereNull('n.legacy_id'))
+                ->delete();
+        }
         foreach ($usuarios->where('activo', true) as $u) {
             $id = $this->mapa['colaboradores'][$u->id_usuario] ?? null;
             if (!$id) {
                 continue;
             }
-            $sueldo = (float) DB::table('fh_colaboradores')->where('id', $id)->value('sueldo_contrato');
             $historial = DB::table('fh_historial_sueldos')->where('id_colaborador', $id);
             if ((clone $historial)->whereNull('legacy_id')->exists()) {
-                continue; // ya tiene movimientos de sueldo hechos en el sistema nuevo
-            }
-            $previo = (clone $historial)->first();
-            if ($previo && $this->soloNuevos) {
+                // Ya tiene movimientos de sueldo hechos en el sistema nuevo: se respeta su sueldo vigente
+                $vigente = (clone $historial)->whereNull('fecha_fin')->orderByDesc('fecha_inicio')->value('sueldo');
+                if ($vigente !== null) {
+                    DB::table('fh_colaboradores')->where('id', $id)->update(['sueldo_contrato' => $vigente]);
+                }
                 continue;
             }
-            if ($sueldo <= 0) {
+            if ($this->soloNuevos && (clone $historial)->exists()) {
+                continue;
+            }
+
+            $recibos = $this->arjion->table('dcmx_historico_sueldo')
+                ->where('id_usuario', $u->id_usuario)->where('sueldo', '>', 0)->whereNotNull('fecha_fin')
+                ->where(fn ($q) => $q->whereNull('fecha_inicio')->orWhereColumn('fecha_inicio', '<>', 'fecha_fin'))
+                ->orderByDesc('fecha_fin')->orderByDesc('id')->limit(2)->get();
+            $contrato = (float) DB::table('fh_colaboradores')->where('id', $id)->value('sueldo_contrato');
+
+            if ($recibos->count() === 2) {
+                [$ultimo, $penultimo] = [$recibos[0], $recibos[1]];
+                $sueldo = round((float) $ultimo->sueldo + (float) $penultimo->sueldo, 2);
+                $inicio = $this->fecha($penultimo->fecha_inicio) ?? $this->fecha($penultimo->fecha_captura) ?? now()->toDateString();
+                $periodo = fn ($r) => ($this->fecha($r->fecha_inicio) ? date('d/m/Y', strtotime($r->fecha_inicio)) . '–' : '') . date('d/m/Y', strtotime($r->fecha_fin));
+                $motivo = 'Sueldo inicial: suma de los 2 últimos recibos de nómina de Arjion (' . $periodo($penultimo) . ' y ' . $periodo($ultimo) . ')';
+                if (round((float) $ultimo->sueldo, 2) !== round((float) $penultimo->sueldo, 2)) {
+                    $this->aviso('sueldos', $u->id_usuario, 'Los 2 últimos recibos son distintos (' . number_format((float) $penultimo->sueldo, 2) . ' y ' . number_format((float) $ultimo->sueldo, 2) . '): revisar el sueldo inicial de ' . number_format($sueldo, 2), 'ACTIVO');
+                }
+                foreach ($recibos as $r) {
+                    $ini = $this->fecha($r->fecha_inicio);
+                    if ($ini && (strtotime($r->fecha_fin) - strtotime($ini)) / 86400 > 16) {
+                        $this->aviso('sueldos', $u->id_usuario, 'Uno de los 2 últimos recibos no es quincenal (' . $periodo($r) . '): revisar el sueldo inicial de ' . number_format($sueldo, 2), 'ACTIVO');
+                        break;
+                    }
+                }
+                if (strtotime($ultimo->fecha_fin) < strtotime('-45 days')) {
+                    $this->aviso('sueldos', $u->id_usuario, 'Su último recibo de nómina es del ' . date('d/m/Y', strtotime($ultimo->fecha_fin)) . ': revisar el sueldo inicial', 'ACTIVO');
+                }
+            } elseif ($contrato > 0) {
+                $sueldo = $contrato;
+                $inicio = now()->toDateString();
+                $motivo = 'Sueldo de contrato al migrar de Arjion (sin 2 recibos de nómina)';
+                $this->aviso('sueldos', $u->id_usuario, 'No tiene 2 recibos de nómina: se tomó el sueldo de contrato (' . number_format($contrato, 2) . ')', 'ACTIVO');
+            } else {
                 (clone $historial)->delete();
+                $this->aviso('sueldos', $u->id_usuario, 'Sin recibos de nómina ni sueldo de contrato: queda sin sueldo', 'ACTIVO');
                 continue;
             }
-            if ($previo) {
-                (clone $historial)->update(['sueldo' => $sueldo, 'updated_at' => now()]);
-                $this->conteo['sueldo vigente'][1]++;
-                continue;
-            }
+
+            $previo = (clone $historial)->exists();
+            (clone $historial)->delete();
             DB::table('fh_historial_sueldos')->insert([
-                'id_colaborador' => $id, 'sueldo' => $sueldo, 'fecha_inicio' => now()->toDateString(),
-                'motivo' => 'Sueldo de contrato al migrar de Arjion', 'legacy_id' => $u->id_usuario,
-                'created_at' => now(), 'updated_at' => now(),
+                'id_colaborador' => $id, 'sueldo' => $sueldo, 'fecha_inicio' => $inicio, 'motivo' => $motivo,
+                'legacy_id' => $u->id_usuario, 'created_at' => now(), 'updated_at' => now(),
             ]);
-            $this->conteo['sueldo vigente'][0]++;
+            DB::table('fh_colaboradores')->where('id', $id)->update(['sueldo_contrato' => $sueldo]);
+            $this->conteo['sueldo vigente'][$previo ? 1 : 0]++;
         }
     }
 
