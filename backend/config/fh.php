@@ -13,7 +13,8 @@ return [
     'archivos_arjion' => env('FH_ARCHIVOS_ARJION'),
 
     // Dirección del sistema (va en el correo con el acceso del colaborador)
-    'url_sistema' => env('FH_URL_SISTEMA', 'http://localhost:3000'),
+    // Dirección del sistema (botón de los correos). Vacío: en producción APP_URL (front y API en el mismo dominio)
+    'url_sistema' => env('FH_URL_SISTEMA') ?: (env('APP_ENV') === 'production' ? env('APP_URL') : 'http://localhost:3000'),
 
     // Duración del token de sesión emitido al entrar desde Arjion (minutos)
     'duracion_sesion' => env('FH_DURACION_SESION', 480),
