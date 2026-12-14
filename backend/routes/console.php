@@ -167,3 +167,30 @@ Artisan::command('fh:migrar-documentos-arjion
     $this->info($simular ? 'Simulación terminada: no se copió ni se guardó nada.' : 'Migración de documentos terminada.');
     return 0;
 })->purpose('Migra documentos y fotos de los colaboradores desde Arjion');
+
+// Prueba la configuración de correo (MAIL_* en .env) enviando un mensaje a una dirección
+Artisan::command('fh:probar-correo {para : Correo al que se envía la prueba}', function () {
+    $para = trim((string) $this->argument('para'));
+    if (!filter_var($para, FILTER_VALIDATE_EMAIL)) {
+        $this->error("«{$para}» no es un correo válido.");
+        return 1;
+    }
+    $m = config('mail.mailers.' . config('mail.default'), []);
+    $this->line('Mailer: ' . config('mail.default')
+        . (config('mail.default') === 'smtp' ? " · {$m['host']}:{$m['port']} · usuario " . ($m['username'] ?: '(vacío)') . ' · contraseña ' . (empty($m['password']) ? '(vacía)' : 'configurada') : '')
+        . ' · remitente ' . config('mail.from.name') . ' <' . config('mail.from.address') . '>');
+    if (config('mail.default') === 'log') {
+        $this->warn('MAIL_MAILER=log: el correo no sale, solo se escribe en storage/logs/laravel.log');
+    }
+    try {
+        \Illuminate\Support\Facades\Mail::html(
+            '<p>Prueba de envío de <b>Arjion · Factor Humano</b>.</p><p>' . now()->format('d/m/Y H:i:s') . '</p>',
+            fn ($msg) => $msg->to($para)->subject('Prueba de correo · Arjion Factor Humano')
+        );
+    } catch (\Throwable $e) {
+        $this->error('No se pudo enviar: ' . $e->getMessage());
+        return 1;
+    }
+    $this->info("Enviado a {$para}. Revisa la bandeja (y spam) y el registro de actividad de SMTP2GO.");
+    return 0;
+})->purpose('Envía un correo de prueba con la configuración de .env');

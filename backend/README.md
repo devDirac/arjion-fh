@@ -161,6 +161,27 @@ Respuestas: éxito = el dato tal cual (HTTP 200); error = `{ success: false, mes
 
 Cada catálogo y el colaborador tienen `legacy_id` / `legacy_id_usuario` para cruzar registros durante la migración.
 
+## Correo (SMTP2GO)
+
+Los correos (avisos de autorizaciones, accesos y envío masivo) salen por el relay SMTP2GO, igual que en Arjion:
+
+```env
+MAIL_MAILER=smtp
+MAIL_SCHEME=smtp
+MAIL_HOST=mail.smtp2go.com
+MAIL_PORT=587
+MAIL_USERNAME=arjion
+MAIL_PASSWORD="<clave de SMTP2GO>"
+MAIL_FROM_ADDRESS="arjion@dirac.mx"
+MAIL_FROM_NAME="DIRAC | Administrador IT"
+```
+
+La clave va entre comillas porque lleva `#` (sin comillas, el `.env` la corta). Con el puerto 587 la conexión se cifra con
+STARTTLS. Después de cambiar el `.env`: `php artisan config:clear` y probar con
+`php artisan fh:probar-correo tu@dirac.mx` (muestra la configuración que está usando y el error si falla). En el
+servidor la llenan `desplegar-app.sh` con `SMTP_HOST`, `SMTP_PUERTO`, `SMTP_USUARIO`, `CORREO_REMITENTE` y
+`CORREO_REMITENTE_NOMBRE` de `00-variables.env`; la clave se pide una vez y queda en `/etc/arjion/secretos.env`.
+
 ## Envío masivo y cola
 
 Con `QUEUE_CONNECTION=sync` (local) el envío corre al terminar la respuesta, sin bloquear la pantalla.
