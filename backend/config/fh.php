@@ -3,6 +3,9 @@
 return [
     // Envío de correos de autorizaciones y resultados
     'notificar_correo' => env('FH_NOTIFICAR_CORREO', true),
+    // Plantilla de correo (resources/views/emails/fh.blade.php): firma y texto del pie
+    'correo_firma' => env('FH_CORREO_FIRMA', 'DIRAC · Factor Humano'),
+    'correo_pie' => env('FH_CORREO_PIE', 'Este mensaje se envió desde Arjion, el sistema de Factor Humano de DIRAC. Si tienes dudas, acércate al equipo de Factor Humano.'),
 
     // Conexión de solo lectura a Arjion (db_dirac) para fh:migrar-arjion
     'conexion_arjion' => env('FH_CONEXION_ARJION', 'mysql_arjion'),

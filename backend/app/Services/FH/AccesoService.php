@@ -6,7 +6,6 @@ use App\Exceptions\ReglaNegocioException;
 use App\Models\FH\Colaborador;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 
@@ -176,7 +175,8 @@ class AccesoService
             . '<b>Contraseña temporal:</b> ' . e($temporal) . '</p>'
             . '<p>Al entrar por primera vez el sistema te pedirá cambiarla.</p>';
         try {
-            Mail::html($html, fn ($m) => $m->to($correo)->subject('Tu acceso a Arjion · Factor Humano'));
+            CorreoService::enviar($correo, $c->nombre_completo, 'Tu acceso a Arjion · Factor Humano', $html,
+                ['titulo' => 'Tu acceso a Factor Humano', 'boton' => CorreoService::botonSistema('Entrar a Factor Humano')]);
             return $correo;
         } catch (\Throwable $e) {
             Log::warning('FH: no se pudo enviar el acceso por correo', ['colaborador' => $c->id, 'error' => $e->getMessage()]);

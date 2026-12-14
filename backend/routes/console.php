@@ -183,10 +183,9 @@ Artisan::command('fh:probar-correo {para : Correo al que se envía la prueba}', 
         $this->warn('MAIL_MAILER=log: el correo no sale, solo se escribe en storage/logs/laravel.log');
     }
     try {
-        \Illuminate\Support\Facades\Mail::html(
-            '<p>Prueba de envío de <b>Arjion · Factor Humano</b>.</p><p>' . now()->format('d/m/Y H:i:s') . '</p>',
-            fn ($msg) => $msg->to($para)->subject('Prueba de correo · Arjion Factor Humano')
-        );
+        \App\Services\FH\CorreoService::enviar($para, null, 'Prueba de correo · Arjion Factor Humano',
+            '<p>Si estás leyendo esto, el envío de correos de <b>Arjion · Factor Humano</b> funciona.</p><p>Enviado el ' . now()->format('d/m/Y \a \l\a\s H:i:s') . '.</p>',
+            ['titulo' => 'Prueba de correo', 'boton' => \App\Services\FH\CorreoService::botonSistema()]);
     } catch (\Throwable $e) {
         $this->error('No se pudo enviar: ' . $e->getMessage());
         return 1;

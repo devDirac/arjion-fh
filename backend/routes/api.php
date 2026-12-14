@@ -136,6 +136,7 @@ Route::prefix('fh')->group(function () {
         Route::middleware('fh.permiso:correos.enviar')->group(function () {
             Route::get('getDestinatariosCorreo', [CorreoMasivoController::class, 'getDestinatariosCorreo']);
             Route::post('enviarCorreoMasivo', [CorreoMasivoController::class, 'enviarCorreoMasivo']);
+            Route::post('vistaPreviaCorreo', [CorreoMasivoController::class, 'vistaPreviaCorreo']);
             Route::get('getCorreosMasivos', [CorreoMasivoController::class, 'getCorreosMasivos']);
             Route::get('getCorreoMasivoPorId', [CorreoMasivoController::class, 'getCorreoMasivoPorId']);
             Route::put('reintentarCorreoMasivo', [CorreoMasivoController::class, 'reintentarCorreoMasivo']);

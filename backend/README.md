@@ -182,6 +182,17 @@ STARTTLS. Después de cambiar el `.env`: `php artisan config:clear` y probar con
 servidor la llenan `desplegar-app.sh` con `SMTP_HOST`, `SMTP_PUERTO`, `SMTP_USUARIO`, `CORREO_REMITENTE` y
 `CORREO_REMITENTE_NOMBRE` de `00-variables.env`; la clave se pide una vez y queda en `/etc/arjion/secretos.env`.
 
+### Plantilla de los correos
+
+Todos los correos del módulo (envío masivo, avisos de autorizaciones, accesos y la prueba) salen con la misma plantilla:
+`resources/views/emails/fh.blade.php`, por medio de `CorreoService::enviar()`. Lleva encabezado oscuro con el logo
+de Arjion (incrustado en el correo: se ve aunque el servidor no sea público), franja índigo/cielo, el contenido, un
+botón opcional al sistema (`FH_URL_SISTEMA`) y pie con `FH_CORREO_FIRMA` y `FH_CORREO_PIE`. En Envío de correos, el
+botón **Vista previa** muestra el mensaje con la plantilla y las variables llenas con los datos de quien envía.
+
+Variables del envío masivo (en asunto y cuerpo): `{nombre}` nombre de pila, `{nombre_completo}`, `{puesto}` y
+`{area}` de cada destinatario.
+
 ## Envío masivo y cola
 
 Con `QUEUE_CONNECTION=sync` (local) el envío corre al terminar la respuesta, sin bloquear la pantalla.

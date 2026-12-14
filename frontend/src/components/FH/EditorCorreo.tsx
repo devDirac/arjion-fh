@@ -76,14 +76,18 @@ const EditorCorreo: React.FC<{
               Insertar:
             </Typography>
             {variables.map((v) => (
-              <Chip
+              <Tooltip
                 key={v}
-                size="small"
-                label={v}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => insertar(v)}
-                sx={{ cursor: "pointer" }}
-              />
+                title={AYUDA_VARIABLES[v] || "Se reemplaza por el dato de cada destinatario"}
+              >
+                <Chip
+                  size="small"
+                  label={v}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => insertar(v)}
+                  sx={{ cursor: "pointer" }}
+                />
+              </Tooltip>
             ))}
           </>
         )}
@@ -105,6 +109,14 @@ const EditorCorreo: React.FC<{
       />
     </Box>
   );
+};
+
+/** Qué pone cada variable en el correo de cada destinatario (también funcionan en el asunto). */
+const AYUDA_VARIABLES: Record<string, string> = {
+  "{nombre}": "Su nombre de pila. Ej.: «Hola {nombre}» → «Hola Iván»",
+  "{nombre_completo}": "Su nombre con apellidos",
+  "{puesto}": "Su puesto actual",
+  "{area}": "Su área",
 };
 
 export default EditorCorreo;

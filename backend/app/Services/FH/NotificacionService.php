@@ -5,7 +5,6 @@ namespace App\Services\FH;
 use App\Models\FH\Autorizacion;
 use App\Models\FH\Colaborador;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Mail;
 
 /**
  * Correos del módulo. Un fallo de correo nunca revierte la operación: se registra en el log.
@@ -59,7 +58,7 @@ class NotificacionService
             return;
         }
         try {
-            Mail::html($html, fn ($m) => $m->to($para->correo, $para->nombre_completo)->subject($asunto));
+            CorreoService::enviar($para->correo, $para->nombre_completo, $asunto, $html, ['boton' => CorreoService::botonSistema()]);
         } catch (\Throwable $e) {
             Log::warning('FH: no se pudo enviar correo', ['para' => $para->correo, 'error' => $e->getMessage()]);
         }

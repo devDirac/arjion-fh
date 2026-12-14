@@ -78,6 +78,7 @@ const NuevoEnvio: React.FC<{ onEnviado: () => void }> = ({ onEnviado }) => {
   const [vista, setVista] = useState<any>(null);
   const [confirmando, setConfirmando] = useState(false);
   const [verLista, setVerLista] = useState(false);
+  const [previa, setPrevia] = useState<string | null>(null);
 
   const criterio = porPersona ? { ids: personas.map((p) => p.id) } : filtros;
   const clave = JSON.stringify(criterio);
@@ -243,6 +244,21 @@ const NuevoEnvio: React.FC<{ onEnviado: () => void }> = ({ onEnviado }) => {
         ))}
         <Box flexGrow={1} />
         <Button
+          variant="outlined"
+          startIcon={<Icon>visibility</Icon>}
+          disabled={!cuerpo.replace(/<[^>]*>/g, "").trim()}
+          onClick={async () => {
+            try {
+              const r = await fh.post("vistaPreviaCorreo", { asunto, cuerpo });
+              setPrevia(r.html);
+            } catch (e) {
+              aviso.error(e);
+            }
+          }}
+        >
+          Vista previa
+        </Button>
+        <Button
           variant="contained"
           sx={estiloBotonPrincipal}
           startIcon={<Icon>send</Icon>}
@@ -279,6 +295,27 @@ const NuevoEnvio: React.FC<{ onEnviado: () => void }> = ({ onEnviado }) => {
           onEnviado();
         }}
       />
+
+      <Dialog open={previa !== null} onClose={() => setPrevia(null)} maxWidth="md" fullWidth>
+        <DialogTitle>
+          Vista previa
+          <Typography variant="body2" color="text.secondary">
+            Así le llegará a cada destinatario; las variables se ven con tus datos.
+          </Typography>
+        </DialogTitle>
+        <DialogContent sx={{ p: 0 }}>
+          <Box
+            component="iframe"
+            title="Vista previa del correo"
+            srcDoc={previa || ""}
+            sandbox=""
+            sx={{ width: "100%", height: "70vh", border: 0, display: "block" }}
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setPrevia(null)}>Cerrar</Button>
+        </DialogActions>
+      </Dialog>
 
       <Dialog open={verLista} onClose={() => setVerLista(false)} maxWidth="md" fullWidth>
         <DialogTitle>Destinatarios{vista?.total > 300 ? " (primeros 300)" : ""}</DialogTitle>

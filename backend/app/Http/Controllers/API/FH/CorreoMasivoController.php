@@ -67,6 +67,15 @@ class CorreoMasivoController extends FhController
         }, 'Error al enviar el correo.', false);
     }
 
+    /** Cómo se verá el correo con la plantilla, personalizado con los datos de quien lo envía. */
+    public function vistaPreviaCorreo(Request $request)
+    {
+        return $this->ejecutar(function () use ($request) {
+            $d = $this->validar($request, ['asunto' => 'nullable|string|max:200', 'cuerpo' => 'nullable|string|max:200000']);
+            return ['html' => $this->servicio->vistaPrevia($d['asunto'] ?? '', $d['cuerpo'] ?? '', $this->usuario())];
+        }, 'Error al generar la vista previa.', false);
+    }
+
     public function getCorreosMasivos()
     {
         return $this->ejecutar(fn () => CorreoMasivo::with('remitente:id,nombre,apellido_paterno')

@@ -9,7 +9,6 @@ use App\Models\FH\CorreoDestinatario;
 use App\Models\FH\CorreoMasivo;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -113,14 +112,14 @@ class CorreoMasivoService
                 foreach ($destinatarios as $dest) {
                     $c = $dest->colaborador;
                     try {
-                        Mail::html(self::personalizar($correo->cuerpo_html, $c, true), function ($m) use ($correo, $dest, $c, $disco) {
-                            $m->to($dest->correo, $c->nombre_completo)->subject(self::personalizar($correo->asunto, $c, false));
-                            foreach ($correo->adjuntos ?? [] as $a) {
-                                if ($disco->exists($a['path'])) {
-                                    $m->attachData($disco->get($a['path']), $a['nombre'], ['mime' => $disco->mimeType($a['path']) ?: 'application/octet-stream']);
+                        CorreoService::enviar($dest->correo, $c->nombre_completo, self::personalizar($correo->asunto, $c, false),
+                            self::personalizar($correo->cuerpo_html, $c, true), [], function ($m) use ($correo, $disco) {
+                                foreach ($correo->adjuntos ?? [] as $a) {
+                                    if ($disco->exists($a['path'])) {
+                                        $m->attachData($disco->get($a['path']), $a['nombre'], ['mime' => $disco->mimeType($a['path']) ?: 'application/octet-stream']);
+                                    }
                                 }
-                            }
-                        });
+                            });
                         $dest->update(['estatus' => CorreoDestinatario::ENVIADO, 'error' => null, 'enviado_at' => now()]);
                     } catch (\Throwable $e) {
                         $dest->update(['estatus' => CorreoDestinatario::ERROR, 'error' => mb_substr($e->getMessage(), 0, 500)]);
@@ -136,6 +135,13 @@ class CorreoMasivoService
             'estatus' => CorreoMasivo::TERMINADO,
             'terminado_at' => now(),
         ]);
+    }
+
+    /** Vista previa con la plantilla, personalizada con los datos de quien la pide. */
+    public function vistaPrevia(string $asunto, string $cuerpo, Colaborador $ejemplo): string
+    {
+        $ejemplo->loadMissing('puesto:id,nombre', 'area:id,nombre');
+        return CorreoService::html(self::personalizar($asunto, $ejemplo, false), self::personalizar(self::limpiarHtml($cuerpo), $ejemplo, true));
     }
 
     public static function personalizar(string $texto, Colaborador $c, bool $html): string
