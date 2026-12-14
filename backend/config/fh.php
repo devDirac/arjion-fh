@@ -11,6 +11,8 @@ return [
     'conexion_arjion' => env('FH_CONEXION_ARJION', 'mysql_arjion'),
     // Copia de /var/www/html/sgi-dirac/archivos del servidor de Arjion, para fh:migrar-documentos-arjion
     'archivos_arjion' => env('FH_ARCHIVOS_ARJION'),
+    // Copia de /var/www/html/sgi-dirac/uploads/fotos (fotos de los colaboradores)
+    'fotos_arjion' => env('FH_FOTOS_ARJION'),
 
     // Dirección del sistema (va en el correo con el acceso del colaborador)
     // Dirección del sistema (botón de los correos). Vacío: en producción APP_URL (front y API en el mismo dominio)

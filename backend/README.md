@@ -258,11 +258,12 @@ toca el servidor de Arjion: solo se lee.
 df -h /srv                                                         # que haya al menos 10 GB libres
 mkdir -p /srv/arjion/migracion
 rsync -a --info=progress2 mgomezt@10.0.8.33:/var/www/html/sgi-dirac/archivos/ /srv/arjion/migracion/archivos/
+rsync -a --info=progress2 mgomezt@10.0.8.33:/var/www/html/sgi-dirac/uploads/fotos/ /srv/arjion/migracion/fotos/
 
 # 2) Migrar (en backend/)
 php artisan migrate
 php artisan fh:migrar-documentos-arjion --origen=/srv/arjion/migracion/archivos --simular   # ensayo
-php artisan fh:migrar-documentos-arjion --origen=/srv/arjion/migracion/archivos             # real
+php artisan fh:migrar-documentos-arjion --origen=/srv/arjion/migracion/archivos --origen-fotos=/srv/arjion/migracion/fotos   # real
 ```
 
 | Opción | Para qué |
@@ -272,6 +273,8 @@ php artisan fh:migrar-documentos-arjion --origen=/srv/arjion/migracion/archivos 
 | `--solo-nuevos` | No toca lo que ya se migró antes |
 | `--usuarios=10,25` | Solo esos usuarios de Arjion (para probar en local con unos cuantos archivos) |
 | `--sin-fotos` | No migra las fotos |
+| `--origen-fotos=` | Carpeta con la copia de `sgi-dirac/uploads/fotos` (o `FH_FOTOS_ARJION`). Sin ella las fotos se buscan en `--origen` |
+| `--solo-fotos` | Solo las fotos; los documentos ya migrados no se tocan |
 | `--conexion=` | Otra conexión de Arjion (por omisión `mysql_arjion`) |
 
 | Arjion | Nuevo | Notas |

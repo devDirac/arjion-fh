@@ -362,4 +362,29 @@ class MigracionArjionTest extends FhTestCase
         $correr();
         $this->assertSame(3, DB::table('fh_colaborador_documentos')->whereNotNull('legacy_id')->count());
     }
+
+    /** Fotos en otra carpeta (sgi-dirac/uploads/fotos), solo fotos, con nombre suelto o ruta completa. */
+    public function test_migra_solo_fotos_desde_su_propia_carpeta(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake(config('fh.disco_documentos'));
+        $this->migrar();
+        $fotos = sys_get_temp_dir() . '/arjion-fotos-' . uniqid();
+        @mkdir($fotos, 0777, true);
+        imagepng(imagecreatetruecolor(30, 40), "{$fotos}/501.png");
+        imagejpeg(imagecreatetruecolor(50, 20), "{$fotos}/pablo.jpg");
+        $a = DB::connection('arjion_prueba');
+        $a->table('usuarios_dirac')->where('id_usuario', 501)->update(['imagen' => '501.png']);
+        $a->table('usuarios_dirac')->where('id_usuario', 502)->update(['imagen' => 'https://arjion.com/sgi-dirac/uploads/fotos/pablo.jpg?v=3']);
+        $a->table('usuarios_archivos')->insert(['id' => 1, 'id_usuario' => 501, 'id_tipo_documento_usuario' => 1, 'nombre' => 'x.pdf', 'path' => 'archivos/1/', 'estatus' => 1]);
+
+        $codigo = Artisan::call('fh:migrar-documentos-arjion', ['--conexion' => 'arjion_prueba', '--origen-fotos' => $fotos, '--solo-fotos' => true]);
+        $this->assertSame(0, $codigo, Artisan::output());
+        $disco = \Illuminate\Support\Facades\Storage::disk(config('fh.disco_documentos'));
+        foreach ([501, 502] as $legacy) {
+            $c = Colaborador::where('legacy_id_usuario', $legacy)->first();
+            $this->assertNotNull($c->foto_path);
+            $this->assertTrue($disco->exists($c->foto_path));
+        }
+        $this->assertSame(0, DB::table('fh_colaborador_documentos')->whereNotNull('legacy_id')->count()); // documentos no se tocan
+    }
 }

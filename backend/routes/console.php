@@ -120,11 +120,19 @@ Artisan::command('fh:migrar-documentos-arjion
         {--simular : Revisa todo sin copiar archivos ni guardar nada}
         {--solo-nuevos : No toca lo que ya se migró antes}
         {--sin-fotos : No migra las fotos}
+        {--solo-fotos : Solo las fotos (los documentos ya migrados no se tocan)}
+        {--origen-fotos= : Carpeta con la copia de sgi-dirac/uploads/fotos (o FH_FOTOS_ARJION en .env)}
         {--usuarios= : Solo estos usuarios de Arjion (ids separados por coma), para probar}
         {--conexion= : Conexión de Arjion (por omisión mysql_arjion)}', function () {
-    $origen = $this->option('origen') ?: config('fh.archivos_arjion');
+    $soloFotos = (bool) $this->option('solo-fotos');
+    $origenFotos = $this->option('origen-fotos') ?: config('fh.fotos_arjion');
+    if ($origenFotos && !is_dir($origenFotos)) {
+        $this->error("No existe o no se puede leer la carpeta de fotos: {$origenFotos}");
+        return 1;
+    }
+    $origen = $this->option('origen') ?: config('fh.archivos_arjion') ?: ($soloFotos ? $origenFotos : null);
     if (!$origen || !is_dir($origen)) {
-        $this->error('Indica la carpeta con la copia de los archivos de Arjion: --origen=/ruta/archivos');
+        $this->error('Indica la carpeta con la copia de los archivos de Arjion: --origen=/ruta/archivos' . ($soloFotos ? ' (o --origen-fotos=)' : ''));
         return 1;
     }
     $conexion = $this->option('conexion') ?: config('fh.conexion_arjion', 'mysql_arjion');
@@ -149,10 +157,13 @@ Artisan::command('fh:migrar-documentos-arjion
     $this->info(($simular ? 'SIMULACIÓN · ' : '') . "Documentos de Arjion: {$total} registros en usuarios_archivos" . ($usuarios ? ' (solo ' . count($usuarios) . ' usuarios)' : '') . "; archivos en {$origen}");
 
     $servicio = app(\App\Services\FH\MigracionDocumentosArjionService::class)
-        ->configurar($conexion, $origen, $simular, (bool) $this->option('solo-nuevos'), $usuarios);
+        ->configurar($conexion, $origen, $simular, (bool) $this->option('solo-nuevos'), $usuarios)
+        ->origenFotos($origenFotos);
     \Illuminate\Support\Facades\DB::beginTransaction();
     try {
-        $servicio->documentos();
+        if (!$soloFotos) {
+            $servicio->documentos();
+        }
         if (!$this->option('sin-fotos')) {
             $servicio->fotos();
         }

@@ -23,6 +23,7 @@ class MigracionDocumentosArjionService
 
     private ConnectionInterface $arjion;
     private string $origen;
+    private ?string $origenFotos = null;
     private bool $simular = false;
     private bool $soloNuevos = false;
     private ?array $usuarios = null;
@@ -36,6 +37,13 @@ class MigracionDocumentosArjionService
         $this->simular = $simular;
         $this->soloNuevos = $soloNuevos;
         $this->usuarios = $usuarios;
+        return $this;
+    }
+
+    /** Carpeta con la copia de sgi-dirac/uploads/fotos (si no se da, las fotos se buscan en el origen de los documentos). */
+    public function origenFotos(?string $carpeta): static
+    {
+        $this->origenFotos = $carpeta ? rtrim(str_replace('\\', '/', $carpeta), '/') : null;
         return $this;
     }
 
@@ -157,7 +165,7 @@ class MigracionDocumentosArjionService
             if ($c->foto_path && $this->soloNuevos) {
                 continue;
             }
-            $archivo = $this->buscar((string) $u->imagen, '');
+            $archivo = $this->buscar(preg_replace('/[?#].*$/', '', (string) $u->imagen), '', $this->origenFotos);
             if (!$archivo) {
                 $this->aviso($u->id_usuario, 'Foto no encontrada en la copia: ' . $u->imagen, 'fotos');
                 $this->conteo['fotos'][3]++;
@@ -183,8 +191,9 @@ class MigracionDocumentosArjionService
      * "../archivos/12/", solo la carpeta + nombre...): se prueba lo que sigue a "archivos/", la ruta
      * relativa, la carpeta + nombre y, al final, solo el nombre.
      */
-    public function buscar(string $ruta, string $nombre): ?string
+    public function buscar(string $ruta, string $nombre, ?string $base = null): ?string
     {
+        $base ??= $this->origen;
         $completa = $this->rutaLegada($ruta, $nombre);
         if ($completa === '') {
             return null;
@@ -203,7 +212,7 @@ class MigracionDocumentosArjionService
             if ($c === '' || $c === false || in_array('..', explode('/', $c), true)) {
                 continue;
             }
-            $archivo = "{$this->origen}/{$c}";
+            $archivo = "{$base}/{$c}";
             if (is_file($archivo)) {
                 return $archivo;
             }
