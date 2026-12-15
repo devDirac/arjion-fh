@@ -288,6 +288,24 @@ php artisan fh:migrar-documentos-arjion --origen=/srv/arjion/migracion/archivos 
 Se puede repetir: cada documento se reconoce por su id de Arjion (`legacy_id`). Los registros van en una transacción;
 el detalle de avisos queda en `storage/app/private/migracion-arjion/documentos-*.csv`.
 
+## Sincronización diaria con Arjion
+
+Mientras Arjion (10.0.8.33) y Factor Humano conviven, **Arjion manda**: todos los días a la 01:30 el servidor
+copia del .33 los documentos y las fotos (rsync, solo lo nuevo) y corre `php artisan fh:sincronizar-arjion`:
+
+| Qué | Cómo se sincroniza |
+| --- | --- |
+| Catálogos y colaboradores | Completo, como `fh:migrar-arjion`: altas, bajas, puesto, área, jefe, domicilio... Lo editado aquí en esos campos se pisa. Se respetan las contraseñas ya cambiadas aquí, los roles dados aquí (solo se agregan) y los sueldos con movimientos aquí |
+| Documentos | Solo los nuevos de `usuarios_archivos` |
+| Fotos | Las que cambiaron en Arjion, salvo que el colaborador ya haya subido una aquí |
+
+Si falla la copia del .33 se sincroniza con la copia anterior; si algo falla y hay correo configurado, llega el reporte.
+Los CSV de avisos (`storage/app/private/migracion-arjion/sincronizacion-*.csv`) se guardan 30 días.
+
+Instalación en el servidor (una vez): `servidor/sincronizar-arjion/instalar.sh` (script, temporizador systemd,
+llave SSH y espejo en `/srv/arjion/espejo-arjion`). Comandos: `sudo arjion-sincronizar [--simular|--sin-copia]`,
+registro en `/var/log/arjion/sincronizar-arjion.log`, configuración en `/etc/arjion/sincronizar-arjion.env`.
+
 ## Pendiente (siguientes fases)
 
 - Migración del resto de Arjion: incidencias (`gfh_*`), vacunas, cursos, CV, horarios, trayectoria de proyectos y requisiciones

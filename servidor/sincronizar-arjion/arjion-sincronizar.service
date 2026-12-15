@@ -1,0 +1,11 @@
+[Unit]
+Description=Arjion: sincronización diaria de Arjion (10.0.8.33) a Factor Humano
+Wants=network-online.target
+After=network-online.target mysql.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/arjion-sincronizar
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=3h

@@ -204,3 +204,134 @@ Artisan::command('fh:probar-correo {para : Correo al que se envía la prueba}', 
     $this->info("Enviado a {$para}. Revisa la bandeja (y spam) y el registro de actividad de SMTP2GO.");
     return 0;
 })->purpose('Envía un correo de prueba con la configuración de .env');
+
+// Sincronización diaria con Arjion (.33) mientras los dos sistemas conviven. Arjion manda en los datos:
+// usuarios y catálogos se actualizan completos (las contraseñas ya cambiadas aquí, los roles dados aquí y los
+// sueldos con movimientos aquí se respetan); de documentos solo se agregan los nuevos; las fotos se actualizan
+// salvo que el colaborador ya haya subido una aquí. Lo lanza servidor/sincronizar-arjion (systemd, 01:30),
+// que antes copia del .33 los archivos y las fotos con rsync.
+Artisan::command('fh:sincronizar-arjion
+        {--origen= : Copia de sgi-dirac/archivos (o FH_ARCHIVOS_ARJION en .env)}
+        {--origen-fotos= : Copia de sgi-dirac/uploads/fotos (o FH_FOTOS_ARJION en .env)}
+        {--sin-archivos : Solo usuarios y catálogos (sin documentos ni fotos)}
+        {--simular : Corre todo y deshace los cambios}
+        {--aviso=* : Problema previo para incluir en el reporte (lo usa el script del servidor)}
+        {--avisar= : Correo al que se manda el reporte si algo falla}
+        {--forzar : Corre aunque la base tenga datos demo (pruebas)}
+        {--conexion= : Conexión de Arjion (por omisión mysql_arjion)}', function () {
+    $DB = \Illuminate\Support\Facades\DB::class;
+    $inicio = now();
+    $simular = (bool) $this->option('simular');
+    $conexion = $this->option('conexion') ?: config('fh.conexion_arjion', 'mysql_arjion');
+    $problemas = array_values(array_filter((array) $this->option('aviso')));
+    $resumen = [];
+
+    $avisar = function () use (&$problemas, &$resumen, $inicio) {
+        $para = trim((string) $this->option('avisar'));
+        if (!$problemas || !filter_var($para, FILTER_VALIDATE_EMAIL)) {
+            return;
+        }
+        $lista = fn (array $xs) => '<ul>' . implode('', array_map(fn ($x) => '<li>' . e($x) . '</li>', $xs)) . '</ul>';
+        try {
+            \App\Services\FH\CorreoService::enviar($para, null, 'Sincronización con Arjion: hubo problemas',
+                '<p>La sincronización del ' . $inicio->format('d/m/Y H:i') . ' terminó con problemas:</p>' . $lista($problemas)
+                . ($resumen ? '<p>Lo que sí se hizo:</p>' . $lista($resumen) : '')
+                . '<p>Detalle en el servidor: <code>/var/log/arjion/sincronizar-arjion.log</code></p>',
+                ['titulo' => 'Sincronización con Arjion']);
+        } catch (\Throwable $e) {
+            $this->error('No se pudo mandar el correo de aviso: ' . $e->getMessage());
+        }
+    };
+    $terminar = function (int $codigo) use ($avisar, &$problemas, $inicio) {
+        $avisar();
+        $segundos = $inicio->diffInSeconds(now(), true);
+        $this->line(sprintf('Fin: %s (%d s) · %s', now()->format('Y-m-d H:i:s'), $segundos, $problemas ? count($problemas) . ' problema(s)' : 'sin problemas'));
+        return $codigo;
+    };
+    $paso = function (string $nombre, callable $fn) use ($DB, $simular, &$problemas, &$resumen) {
+        $this->newLine();
+        $this->info("== {$nombre}");
+        $DB::beginTransaction();
+        try {
+            $servicio = $fn();
+            $simular ? $DB::rollBack() : $DB::commit();
+        } catch (\Throwable $e) {
+            $DB::rollBack();
+            $problemas[] = "{$nombre}: no se guardó nada · " . $e->getMessage();
+            $this->error(end($problemas));
+            $this->line($e->getFile() . ':' . $e->getLine());
+            return false;
+        }
+        \App\Support\ReporteMigracion::mostrar($this, $servicio->conteo(), $servicio->avisos(), 'sincronizacion-', $simular);
+        foreach ($servicio->conteo() as $que => [$nuevos, $actualizados]) {
+            if ($nuevos || $actualizados) {
+                $resumen[] = "{$que}: {$nuevos} nuevos, {$actualizados} actualizados";
+            }
+        }
+        return true;
+    };
+
+    $this->info(($simular ? 'SIMULACIÓN · ' : '') . 'Sincronización con Arjion · ' . $inicio->format('Y-m-d H:i:s'));
+    foreach ($problemas as $p) {
+        $this->warn("Aviso previo: {$p}");
+    }
+
+    try {
+        $total = $DB::connection($conexion)->table('usuarios_dirac')->count();
+    } catch (\Throwable $e) {
+        $problemas[] = "No se pudo leer Arjion («{$conexion}»): " . $e->getMessage();
+        $this->error(end($problemas));
+        return $terminar(1);
+    }
+    if (!$this->option('forzar') && \App\Models\FH\Colaborador::where('correo', 'like', '%@demo.test')->exists()) {
+        $problemas[] = 'La base tiene los datos demo: no se sincroniza.';
+        $this->error(end($problemas));
+        return $terminar(1);
+    }
+    $this->line("Arjion: {$total} usuarios en usuarios_dirac.");
+
+    // 1. Catálogos y colaboradores (completo: Arjion manda)
+    $ok = $paso('Usuarios y catálogos', fn () => tap(app(\App\Services\FH\MigracionArjionService::class)->conexion($conexion)->soloNuevos(false))->migrar(true));
+    if (!$ok) {
+        return $terminar(1); // sin colaboradores al día no tiene caso seguir con los archivos
+    }
+
+    if (!$this->option('sin-archivos')) {
+        $origen = $this->option('origen') ?: config('fh.archivos_arjion');
+        $origenFotos = $this->option('origen-fotos') ?: config('fh.fotos_arjion');
+        $Docs = \App\Services\FH\MigracionDocumentosArjionService::class;
+
+        // 2. Documentos: solo los nuevos (los ya migrados no se vuelven a tocar)
+        if ($origen && is_dir($origen)) {
+            $paso('Documentos nuevos', function () use ($Docs, $conexion, $origen, $simular) {
+                $s = app()->make($Docs)->configurar($conexion, $origen, $simular, true, null);
+                $s->documentos();
+                return $s;
+            });
+        } else {
+            $problemas[] = 'Documentos: no existe la copia de archivos (' . ($origen ?: 'sin --origen') . ').';
+            $this->warn(end($problemas));
+        }
+
+        // 3. Fotos: se actualizan (salvo las que ya se subieron en Factor Humano)
+        if ($origenFotos && is_dir($origenFotos)) {
+            $paso('Fotos', function () use ($Docs, $conexion, $origenFotos, $simular) {
+                $s = app()->make($Docs)->configurar($conexion, $origenFotos, $simular, false, null)->origenFotos($origenFotos);
+                $s->fotos();
+                return $s;
+            });
+        } else {
+            $problemas[] = 'Fotos: no existe la copia de fotos (' . ($origenFotos ?: 'sin --origen-fotos') . ').';
+            $this->warn(end($problemas));
+        }
+    }
+
+    // Los reportes CSV de la sincronización se guardan 30 días
+    foreach (glob(storage_path('app/private/migracion-arjion/sincronizacion-*.csv')) ?: [] as $csv) {
+        if (filemtime($csv) < now()->subDays(30)->getTimestamp()) {
+            @unlink($csv);
+        }
+    }
+
+    return $terminar($problemas ? 1 : 0);
+})->purpose('Sincronización diaria con Arjion: usuarios, catálogos, documentos nuevos y fotos');

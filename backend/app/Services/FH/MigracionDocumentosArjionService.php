@@ -191,6 +191,10 @@ class MigracionDocumentosArjionService
                 $this->conteo['fotos'][3]++;
                 continue;
             }
+            // Ya se procesó esta foto y no ha cambiado en Arjion (la sincronización diaria no la repite)
+            if ($c->foto_path === $destino && $disco->exists($destino) && $disco->lastModified($destino) >= filemtime($archivo)) {
+                continue;
+            }
             if (!$this->simular) {
                 $jpg = FotoService::cuadrada(file_get_contents($archivo));
                 if ($jpg === null) {

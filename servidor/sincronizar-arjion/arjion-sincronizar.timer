@@ -1,0 +1,9 @@
+[Unit]
+Description=Arjion: sincronización diaria con Arjion a la 01:30 (antes del respaldo de las 02:30)
+
+[Timer]
+OnCalendar=*-*-* 01:30:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

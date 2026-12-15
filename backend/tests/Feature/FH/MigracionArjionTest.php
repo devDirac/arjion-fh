@@ -389,4 +389,58 @@ class MigracionArjionTest extends FhTestCase
         }
         $this->assertSame(0, DB::table('fh_colaborador_documentos')->whereNotNull('legacy_id')->count()); // documentos no se tocan
     }
+
+    /** Sincronización diaria: Arjion manda en los datos, solo documentos nuevos y fotos que cambiaron. */
+    public function test_sincronizacion_diaria_con_arjion(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake(config('fh.disco_documentos'));
+        config(['mail.default' => 'array']);
+        $origen = sys_get_temp_dir() . '/arjion-sinc-' . uniqid();
+        @mkdir("{$origen}/archivos/501", 0777, true);
+        @mkdir("{$origen}/fotos", 0777, true);
+        file_put_contents("{$origen}/archivos/501/acta.pdf", '%PDF-1.4 acta');
+        imagepng(imagecreatetruecolor(30, 40), "{$origen}/fotos/501.png");
+        $a = DB::connection('arjion_prueba');
+        $a->table('cat_archivos_usuarios')->insert(['id' => 501, 'clave' => 'ACTA', 'nombre' => 'Acta de nacimiento', 'estatus' => 1, 'obligatorio' => 1]);
+        $a->table('usuarios_archivos')->insert(['id' => 1, 'id_usuario' => 501, 'id_tipo_documento_usuario' => 501, 'nombre' => 'acta.pdf', 'path' => 'archivos/501/', 'estatus' => 1]);
+        $a->table('direcciones')->where('id_usuario', 501)->update(['foto' => '../uploads/fotos/501.png']);
+
+        $sincronizar = function (array $o = []) use ($origen) {
+            $codigo = Artisan::call('fh:sincronizar-arjion', ['--conexion' => 'arjion_prueba', '--forzar' => true,
+                '--origen' => "{$origen}/archivos", '--origen-fotos' => "{$origen}/fotos", '--avisar' => 'ivan@dirac.mx'] + $o);
+            return [$codigo, Artisan::output()];
+        };
+
+        [$codigo, $salida] = $sincronizar();
+        $this->assertSame(0, $codigo, $salida);
+        $rosa = Colaborador::where('legacy_id_usuario', 501)->first();
+        $this->assertNotNull($rosa->foto_path);
+        $this->assertSame(1, DB::table('fh_colaborador_documentos')->where('id_colaborador', $rosa->id)->whereNotNull('legacy_id')->count());
+        $this->assertCount(0, app('mailer')->getSymfonyTransport()->messages()); // sin problemas no hay correo
+
+        // Al día siguiente: Arjion cambió un dato y subió un documento; la foto no cambió
+        $disco = \Illuminate\Support\Facades\Storage::disk(config('fh.disco_documentos'));
+        $hechaEl = $disco->lastModified($rosa->foto_path);
+        $a->table('usuarios_dirac')->where('id_usuario', 501)->update(['telefono' => '5551234567']);
+        file_put_contents("{$origen}/archivos/501/acta2.pdf", '%PDF-1.4 nueva');
+        $a->table('usuarios_archivos')->insert(['id' => 2, 'id_usuario' => 501, 'id_tipo_documento_usuario' => 501, 'nombre' => 'acta2.pdf', 'path' => 'archivos/501/', 'estatus' => 1]);
+        touch("{$origen}/fotos/501.png", $hechaEl - 60);
+
+        [$codigo, $salida] = $sincronizar();
+        $this->assertSame(0, $codigo, $salida);
+        $this->assertSame('5551234567', $rosa->fresh()->telefono);
+        $actas = DB::table('fh_colaborador_documentos')->where('id_colaborador', $rosa->id)->whereNotNull('legacy_id')->orderBy('legacy_id')->get();
+        $this->assertCount(2, $actas);
+        $this->assertSame([0, 1], $actas->pluck('vigente')->map(fn ($v) => (int) $v)->all());
+        $this->assertMatchesRegularExpression('/fotos\s*\|\s*0\s*\|\s*0\s*\|/', $salida); // la foto no se volvió a procesar
+
+        // Falta la copia de archivos: los datos sí se sincronizan, termina con error y avisa por correo
+        [$codigo, $salida] = $sincronizar(['--origen' => '/no/existe', '--aviso' => ['rsync: no se pudo conectar al .33']]);
+        $this->assertSame(1, $codigo, $salida);
+        $mensajes = app('mailer')->getSymfonyTransport()->messages();
+        $this->assertCount(1, $mensajes);
+        $html = $mensajes[0]->getOriginalMessage()->getHtmlBody();
+        $this->assertStringContainsString('rsync: no se pudo conectar al .33', $html);
+        $this->assertStringContainsString('no existe la copia de archivos', $html);
+    }
 }
