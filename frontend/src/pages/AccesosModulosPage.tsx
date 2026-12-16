@@ -198,10 +198,10 @@ const DialogoModulo: React.FC<{
                 helperText={
                   errores.url ||
                   (d.tipo === "ARJION_ID"
-                    ? "Se le agrega ?id=<id cifrado> con la misma clave que usa el menú de Arjion"
-                    : "Se abre tal cual en otra pestaña")
+                    ? "Completa (https://…) o ruta de este sitio (/sandbox/app/sandbox). Se le agrega ?id=<id cifrado>"
+                    : "Completa (https://…) o ruta de este sitio. Se abre en otra pestaña")
                 }
-                placeholder="https://"
+                placeholder="https://… o /ruta"
               />
             )}
           </Grid>

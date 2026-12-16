@@ -46,7 +46,8 @@ class ModuloController extends FhController
                 'color' => ['required', 'string', 'regex:/^#[0-9A-Fa-f]{6}$/'],
                 'tipo' => ['required', Rule::in(Modulo::TIPOS)],
                 'ruta' => ['nullable', 'required_if:tipo,INTERNO', 'string', 'max:255', 'regex:/^\/[A-Za-z0-9\/_-]*$/'],
-                'url' => ['nullable', 'string', 'max:500', 'url:http,https'],
+                // Dirección completa (https://…) o ruta de este mismo sitio (/sandbox/app/sandbox)
+                'url' => ['nullable', 'string', 'max:500', 'regex:#^(/(?!/)[^\s]*|https?://[^\s/]+[^\s]*)$#i'],
                 'estado' => ['required', Rule::in(Modulo::ESTADOS)],
                 'acceso_general' => 'required|boolean',
                 'orden' => 'nullable|integer|min:0|max:999',

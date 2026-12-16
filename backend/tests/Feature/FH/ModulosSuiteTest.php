@@ -64,7 +64,7 @@ class ModulosSuiteTest extends FhTestCase
         $this->assertTrue($tarjetas['apm']['externo']);
 
         $url = $tarjetas['sandbox']['url'];
-        $this->assertStringStartsWith('https://10.0.8.45:8443/sandbox/app/sandbox?id=', $url);
+        $this->assertStringStartsWith('/sandbox/app/sandbox?id=', $url); // mismo sitio: /sandbox
         parse_str(parse_url($url, PHP_URL_QUERY), $q);
         $this->assertSame((string) $diana->legacy_id_usuario, descifrarTexto($q['id'], 'clave-compartida-de-prueba'));
 
@@ -104,6 +104,7 @@ class ModulosSuiteTest extends FhTestCase
         $compras = $this->modulo('compras');
         $this->putJson('/api/fh/editarModulo', [...$compras->toArray(), 'estado' => 'ACTIVO', 'url' => null])->assertStatus(422);
         $this->putJson('/api/fh/editarModulo', [...$compras->toArray(), 'estado' => 'ACTIVO', 'url' => 'no es url'])->assertStatus(422);
+        $this->putJson('/api/fh/editarModulo', [...$compras->toArray(), 'estado' => 'ACTIVO', 'url' => 'ftp://x.com/a'])->assertStatus(422);
         $this->putJson('/api/fh/editarModulo', [...$compras->toArray(), 'estado' => 'ACTIVO', 'acceso_general' => true,
             'url' => 'https://10.0.8.45:7443/compras'])->assertOk();
 
